@@ -1,1356 +1,811 @@
-const roleHeightslider = document.getElementById("RoleHeightSlider");
-const roleHeightsliderValueText = document.getElementById("RoleHeightValue");
-
-const TownsfolkOffsetSlider = document.getElementById("TownsfolkOffsetSlider");
-const TownsfolkOffsetValueText = document.getElementById("TownsfolkOffsetValue");
-
-const MinionOffsetSlider = document.getElementById("MinionOffsetSlider");
-const MinionOffsetValueText = document.getElementById("MinionOffsetValue");
-
-const DemonOffsetSlider = document.getElementById("DemonOffsetSlider");
-const DemonOffsetValueText = document.getElementById("DemonOffsetValue");
-
-const TitleHeightSlider = document.getElementById("TitleHeightSlider");
-const TitleHeightValueText = document.getElementById("TitleHeightValue");
-
-const outputInfo = document.getElementById("returnListInfo");
-const outputWarning = document.getElementById("returnListWarning");
-const outputError = document.getElementById("returnListError");
-
-const detailsPanels = document.querySelectorAll('details.panel');
-
-const img = document.getElementById("sourceImg");
-    const canvas = document.getElementById("canvas");
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const palette = document.getElementById("palette");
-    const backgrounds = document.getElementById("backgrounds");
-    const colorPicker = document.getElementById("colorPicker");
-    const hexInput = document.getElementById("hexInput");
-    const stripWidthRange = document.getElementById("stripWidthRange");
-    const stripWidthValue = document.getElementById("stripWidthValue");
-    const downloadBtn = document.getElementById("downloadBtn");
-    const resetBtn = document.getElementById("resetBtn");
-    const statusText = document.getElementById("statusText");
-    const backroundInput = document.getElementById("backroundInput");
-    const imgBackground = document.querySelector("#sourceImg");
-
-    const presetColors = [
-      "#A5333B",
-      "#2F7D57",
-      "#4B5DA7",
-      "#C89B3C",
-      "#7A4BB1",
-      "#1D8C9B",
-      "#6A6A6A",
-      "#D8742A",
-      "#8BADE8",
-      "#5C295F"
-    ];
-
-    const presetBackgrounds = [
-      "botc/backgroundv7.png",
-      "botc/puppetTheater.png",
-      "botc/backgroud-tower.png"
-    ];
-
-    let originalImageData = null;
-    let activeColor = "#4B5DA7";
-
-
-let countOfTownsfolk = 0;
-let countOfOutsiders = 0;
-let countOfMinions = 0;
-let countOfDemons = 0;
-
-let townsfolkOffset = 0;
-
-let TownsfolkLines = 0;
-let OutsiderLines = 0;
-let MinionLines = 0;
-let DemonLines = 0;
-
-
-
-var rules = [];
-window.fetch("botc/script-check-rules.json").then(x => {
-    console.log(x);
-    return x.json()
-}).then(x => rules = x);
-
-var groups = {};
-window.fetch("botc/character-groups.json").then(x => x.json()).then(x => groups = x);
-
-function parseRule(rule, script) {
-    if (rule.missing) {
-        if (passesPresenceCheck(script, rule.missing)) return false;
+const field = id => document.getElementById(id);
+const sheet = field('sheet');
+const tabs = [...document.querySelectorAll('[data-view]')];
+const teams = {
+  townsfolk: 'Měšťané', outsider: 'Podivíni', minion: 'Přisluhovači',
+  demon: 'Démoni'
+};
+const phases = {
+  dusk: { name: 'Soumrak', ability: 'Všichni hráči zavřou oči.', symbol: '☾' },
+  minioninfo: { name: 'Informace pro přisluhovače', ability: 'Při 7 a více hráčích probuď přisluhovače a ukaž jim ostatní přisluhovače a démona.', symbol: '✦' },
+  demoninfo: { name: 'Informace pro démona', ability: 'Při 7 a více hráčích probuď démona, ukaž mu přisluhovače a tři dobré postavy, které nejsou ve hře.', symbol: '✦' },
+  dawn: { name: 'Úsvit', ability: 'Probuď všechny hráče.', symbol: '☀' }
+};
+const phaseIds = { DUSK: 'dusk', DAWN: 'dawn', MINION: 'minioninfo', DEMON: 'demoninfo' };
+const viewNames = { script: 'Přehled postav', first: 'První noc', other: 'Další noci', jinx: 'Jinxy' };
+const sample = [
+  { id: '_meta', name: 'Trouble Brewing' },
+  'washerwoman','librarian','investigator','chef','empath','fortuneteller','undertaker',
+  'monk','ravenkeeper','virgin','slayer','soldier','mayor','butler','drunk','recluse',
+  'saint','poisoner','spy','scarletwoman','baron','imp'
+];
+let catalog, result, logo, background;
+let view = 'script';
+let homebrew = new Map();
+const normalized = id => Object.hasOwn(phaseIds, id) ? phaseIds[id] : String(id).trim().toLowerCase().replace(/[-_ ]/g, '');
+const roleId = (id, roles) => {
+  const clean = normalized(id);
+  return !roles.has(clean) && clean.endsWith('cz') && roles.has(clean.slice(0, -2)) ? clean.slice(0, -2) : clean;
+};
+const parse = text => JSON.parse(text.replace(/^\uFEFF/, ''));
+function el(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value != null) node.textContent = value;
+  return node;
+}
+function status(message, error = false) {
+  field('status').textContent = message;
+  field('status').toggleAttribute('data-error', error);
+}
+function imageUrl(value) {
+  const src = Array.isArray(value) ? value.find(Boolean) : value;
+  if (typeof src !== 'string' || !src.trim()) return '';
+  try {
+    const url = new URL(src, location.href);
+    return ['https:', 'http:', 'blob:'].includes(url.protocol) || /^data:image\//i.test(src) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+function token(role) {
+  const placeholder = el('span', 'token', role.symbol || role.name?.charAt(0) || '✦');
+  placeholder.setAttribute('aria-hidden', 'true');
+  const src = imageUrl(role.image);
+  if (!src) return placeholder;
+  const image = el('img');
+  image.alt = '';
+  image.addEventListener('error', () => image.replaceWith(placeholder), { once: true });
+  image.src = src;
+  return image;
+}
+function displayName(role) {
+  return field('english-names').checked && role.nameEn && role.nameEn !== role.name
+    ? role.name + ' (' + role.nameEn + ')'
+    : role.name;
+}
+function entry(role, text, { name = displayName(role), partners = [] } = {}) {
+  const row = el('div', 'entry');
+  const details = el('p');
+  const good = ['townsfolk', 'outsider'].includes(role.team);
+  const heading = el('strong', good ? 'good' : '', name);
+  if (partners.length) {
+    const icons = el('span', 'jinx-partners');
+    for (const partner of partners) {
+      const marker = el('span', 'jinx-partner');
+      marker.title = 'Jinx s postavou ' + displayName(partner);
+      marker.setAttribute('role', 'img');
+      marker.setAttribute('aria-label', marker.title);
+      marker.append(token(partner));
+      icons.append(marker);
     }
-
-    if (rule.present) {
-        if (!passesPresenceCheck(script, rule.present)) return false;
+    heading.classList.add('has-jinx');
+    heading.replaceChildren(el('span', 'role-name', name), icons);
+  }
+  details.append(heading, document.createTextNode(text ?? ''));
+  row.append(token(role), details);
+  return row;
+}
+function roleList(source, customRoles = homebrew) {
+  if (!Array.isArray(source)) throw Error('Vstupní JSON musí obsahovat pole postav.');
+  const roles = new Map(catalog.roles.map(role => [normalized(role.id), role]));
+  for (const [id, role] of customRoles) roles.set(id, role);
+  const picked = new Map();
+  const missing = new Set();
+  let meta = {};
+  for (const item of source) {
+    const role = typeof item === 'string' ? { id: item } : item;
+    if (!role || typeof role.id !== 'string' || !role.id.trim()) throw Error('Každá položka potřebuje ID postavy.');
+    if (role.id === '_meta') {
+      meta = role;
+      continue;
     }
+    const id = roleId(role.id, roles);
+    const base = roles.get(id);
+    if (!base && !(role.name && role.team && typeof role.ability === 'string')) {
+      missing.add(role.id);
+      continue;
+    }
+    picked.set(id, customRoles.has(id) ? { ...base, id } : { ...base, ...role, id });
+  }
+  return { picked, missing, meta };
+}
+function nightRows(picked, meta, key) {
+  const baseOrder = catalog.nights[key];
+  const order = Array.isArray(meta[key]) ? meta[key].map(normalized) : baseOrder.map(normalized);
+  if (!Array.isArray(meta[key])) {
+    const last = order.lastIndexOf('dawn');
+    const custom = [...picked.values()].filter(role => !order.includes(role.id) && Number(role[key]) > 0);
+    custom.sort((a, b) => a[key] - b[key]);
+    for (const role of custom) {
+      // Numeric homebrew positions use the character-order scale, not a row number in the selected script.
+      const next = order.findIndex(id => Number(picked.get(id)?.[key]) > Number(role[key]));
+      order.splice(next >= 0 ? next : Math.max(0, last + order.length - baseOrder.length), 0, role.id);
+    }
+    const dawn = order.lastIndexOf('dawn');
+    const unplaced = [...picked.values()].filter(role =>
+      homebrew.has(role.id) && role[key + 'Reminder'] && !order.includes(role.id));
+    order.splice(dawn < 0 ? order.length : dawn, 0, ...unplaced.map(role => role.id));
+  }
+  const phaseData = new Map(catalog.reminders.map(role => [normalized(role.id), { ...phases[normalized(role.id)], ...role }]));
+  return [...new Set(order)].flatMap(id => {
+    const role = picked.get(id);
+    if (role) return homebrew.has(id) && !role[key + 'Reminder'] ? [] : [[role, role[key + 'Reminder']]];
+    const phase = phaseData.get(id) ?? phases[id];
+    if (!phase) return [];
+    return [[phase, phase[key + 'Reminder'] ?? phases[id]?.ability]];
+  });
+}
+const scriptSizeObserver = new ResizeObserver(() => {
+  const area = sheet.querySelector('.script-area');
+  const footer = sheet.querySelector('.script-night-legend')?.getBoundingClientRect();
+  const bottom = area?.getBoundingClientRect().bottom;
+  const exceedsPage = area && [...area.querySelectorAll('.entry > *, .team-label')].some(element => {
+    const box = element.getBoundingClientRect();
+    return box.bottom > bottom + 1 ||
+      (footer && box.bottom > footer.top + 1 && box.top < footer.bottom &&
+        box.right > footer.left && box.left < footer.right);
+  });
+  field('script-overflow').hidden = !exceedsPage;
+});
+function fitAuxiliaryPage(page = sheet) {
+  const area = page.querySelector('.auxiliary-area');
+  if (!area?.clientHeight) return;
+  const content = area.firstElementChild;
+  const scale = Math.min(1, area.clientHeight / Math.max(1, content.offsetHeight));
+  content.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
+}
+const auxiliarySizeObserver = new ResizeObserver(() => fitAuxiliaryPage());
+window.addEventListener('beforeprint', () => {
+  for (const page of field('print-pages').children) fitAuxiliaryPage(page);
+  fitAuxiliaryPage();
+});
+window.addEventListener('afterprint', () => {
+  clearPrintPackage();
+  fitAuxiliaryPage();
+});
 
+let tornEdgeColor;
+let tornEdgeImage;
+function tornStripEdge(color) {
+  if (color === tornEdgeColor) return tornEdgeImage;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 1400;
+  const context = canvas.getContext('2d');
+  // Draw a fixed irregular silhouette so the preview and exported image use the same edge.
+  const contour = new Path2D();
+  for (let y = 0; y <= canvas.height; y += 7) {
+    const x = 25 + 8 * Math.sin(y * .037) + 5 * Math.sin(y * .17) + 3 * Math.cos(y * .49);
+    if (y === 0) contour.moveTo(x, y);
+    else contour.lineTo(x, y);
+  }
+  const silhouette = new Path2D(contour);
+  silhouette.lineTo(0, canvas.height);
+  silhouette.lineTo(0, 0);
+  silhouette.closePath();
+  context.shadowColor = '#24131966';
+  context.shadowBlur = 9;
+  context.shadowOffsetX = 5;
+  context.fillStyle = color;
+  context.fill(silhouette);
+  context.shadowColor = 'transparent';
+  context.save();
+  context.clip(silhouette);
+  context.strokeStyle = '#ffffff52';
+  context.lineWidth = 2.5;
+  context.stroke(contour);
+  context.restore();
+  tornEdgeImage = 'url("' + canvas.toDataURL() + '")';
+  tornEdgeColor = color;
+  return tornEdgeImage;
+}
+function makeStrip(color, label = '') {
+  const strip = el('div', 'script-strip');
+  strip.style.setProperty('--strip-color', color);
+  if (field('strip-style').value === 'torn') {
+    strip.classList.add('torn');
+    strip.style.setProperty('--torn-edge', tornStripEdge(color));
+  }
+  if (label) {
+    strip.classList.add('auxiliary-strip');
+    const caption = el('div', 'auxiliary-caption');
+    caption.setAttribute('role', 'heading');
+    caption.setAttribute('aria-level', '3');
+    caption.setAttribute('aria-label', label);
+    for (const letter of label) {
+      const glyph = el('span', letter === ' ' ? 'caption-space' : '', letter);
+      glyph.setAttribute('aria-hidden', 'true');
+      caption.append(glyph);
+    }
+    strip.append(caption);
+  } else {
+    strip.setAttribute('aria-hidden', 'true');
+  }
+  return strip;
+}
+function bootleggerRules({ picked, meta }) {
+  if (!picked.has('bootlegger') || !Array.isArray(meta.bootlegger)) return [];
+  return meta.bootlegger.filter(rule => typeof rule === 'string' && rule.trim());
+}
+function appendBootleggerRules(content, project, outputView) {
+  if (field('bootlegger-placement').value !== outputView) return false;
+  const rules = bootleggerRules(project);
+  if (!rules.length) return false;
+  const section = el('section', 'bootlegger-rules');
+  section.setAttribute('aria-label', 'Pravidla Bootleggera');
+  const role = project.picked.get('bootlegger');
+  for (const rule of rules) {
+    const row = el('div', 'entry');
+    row.append(token(role), el('p', '', rule.trim()));
+    section.append(row);
+  }
+  content.append(section);
+  return true;
+}
+function render() {
+  field('logo-size-control').hidden = !logo;
+  scriptSizeObserver.disconnect();
+  auxiliarySizeObserver.disconnect();
+  field('script-overflow').hidden = true;
+  const preview = result ?? { picked: new Map(), meta: {} };
+  const { picked, meta } = preview;
+  const jinxes = result ? [...activeJinxes(picked)] : [];
+  field('jinx-size-control').hidden = !jinxes.length;
+  field('bootlegger-placement-control').hidden = !bootleggerRules(preview).length;
+  const { value: title } = field('title');
+  const { value: author } = field('author');
+  sheet.style.setProperty('--sheet-accent', field('accent').value);
+  updateAppearanceValues();
+  const selection = document.querySelector('input[name=paper]:checked');
+  const backdrop = background || selection.dataset.image;
+  sheet.style.backgroundImage = backdrop ? 'url("' + backdrop + '")' : '';
+  sheet.dataset.view = view;
+  const header = el('header', 'paper-header');
+  const heading = el('h2', '', title.trim() || (result ? 'Script bez názvu' : ''));
+  const isScript = view === 'script';
+  const src = imageUrl(isScript ? logo || meta.logo : view === 'jinx' ? '' : logo);
+  if (isScript && author.trim()) {
+    heading.append(' ', el('span', 'script-author', '© ' + author.trim()));
+  }
+  if (isScript || src) {
+    const titleGroup = el('div', 'script-title-group');
+    if (src) titleGroup.append(token({ image: src, symbol: '✦' }));
+    titleGroup.append(heading);
+    header.append(titleGroup);
+  } else {
+    header.append(heading);
+  }
+  if (isScript) {
+    const strip = makeStrip(field('stripColor').value);
+    const area = el('div', 'script-area');
+    const content = el('div', 'script-content');
+    if (result || title.trim() || src || (isScript && author.trim())) content.append(header);
+    appendBootleggerRules(content, preview, 'script');
+    area.append(content);
+    sheet.replaceChildren(strip, area);
+    scriptSizeObserver.observe(area);
+    scriptSizeObserver.observe(content);
+    const grouped = groupRoles(picked.values());
+    const partners = new Map(Array.from(picked.keys(), id => [id, []]));
+    for (const { first, second } of jinxes) {
+      partners.get(first.id).push(second);
+      partners.get(second.id).push(first);
+    }
+    for (const team of new Set([...Object.keys(teams), ...grouped.keys()])) {
+      if (!grouped.has(team)) continue;
+      const group = el('section', 'team');
+      group.dataset.team = team;
+      const roles = el('div', 'roles');
+      const characters = grouped.get(team);
+      const midpoint = Math.ceil(characters.length / 2);
+      for (const column of [characters.slice(0, midpoint), characters.slice(midpoint)]) {
+        const list = el('div', 'role-column');
+        list.append(...column.map(role => entry(role, role.ability, { partners: partners.get(role.id) })));
+        roles.append(list);
+      }
+      const good = ['townsfolk', 'outsider'].includes(team);
+      const separator = el('img', 'team-divider');
+      separator.alt = '';
+      separator.width = 1800;
+      separator.height = 90;
+      separator.src = good ? 'art/separator-blue.webp' : 'art/separator-red.webp';
+      const label = el('h3', 'team-label', teams[team] || team);
+      group.append(separator, label, roles);
+      content.append(group);
+    }
+    const legend = el('img', 'script-night-legend');
+    legend.src = 'art/except-first-night.webp';
+    legend.alt = '*Kromě první noci';
+    legend.width = 820;
+    legend.height = 136;
+    sheet.append(legend);
+    scriptSizeObserver.observe(legend);
+  } else {
+    const area = el('div', 'auxiliary-area');
+    const content = el('div', 'auxiliary-content');
+    if (result || title.trim() || src || (isScript && author.trim())) content.append(header);
+    area.append(content);
+    sheet.replaceChildren(makeStrip('#191719', viewNames[view]), area);
+    if (!result) return;
+    if (view === 'jinx') {
+      const rows = jinxes.map(({ first, second, reason }) =>
+        entry(first, reason, { name: displayName(first) + ' × ' + displayName(second) }));
+      const hasRules = appendBootleggerRules(content, preview, 'jinx');
+      content.append(...rows);
+      if (!rows.length && !hasRules) content.append(el('p', '', 'Pro tento script nejsou v katalogu žádné jinxy.'));
+    } else {
+      const list = el('ol', 'night');
+      for (const [role, text] of nightRows(picked, meta, view === 'first' ? 'firstNight' : 'otherNight')) {
+        const li = el('li');
+        li.append(entry(role, text));
+        list.append(li);
+      }
+      content.append(list);
+      if (!list.children.length) content.append(el('p', '', 'Pro tuto noc nejsou uvedeny žádné kroky.'));
+    }
+    fitAuxiliaryPage();
+    auxiliarySizeObserver.observe(area);
+    auxiliarySizeObserver.observe(content);
+  }
+}
+function* activeJinxes(picked) {
+  const seen = new Set();
+  for (const group of catalog.jinxes) {
+    const first = picked.get(roleId(group.id, picked));
+    if (!first) continue;
+    for (const jinx of group.jinx ?? []) {
+      const second = picked.get(roleId(jinx.id, picked));
+      if (!second) continue;
+      const key = [first.id, second.id].sort().join('/');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      yield { first, second, reason: jinx.reason };
+    }
+  }
+}
+function groupRoles(roles) {
+  const groups = new Map();
+  for (const role of roles) {
+    if (['fabled', 'loric', 'traveller', 'traveler'].includes(role.team)) continue;
+    if (!groups.has(role.team)) groups.set(role.team, []);
+    groups.get(role.team).push(role);
+  }
+  return groups;
+}
+function renderChecks(picked) {
+  function count(id, visited = new Set()) {
+    if (visited.has(id)) return 0;
+    const group = Object.hasOwn(catalog.groups, id) ? catalog.groups[id] : null;
+    if (!group) return Number(picked.has(normalized(id)));
+    return group.reduce((total, member) => total + count(member, new Set([...visited, id])), 0);
+  }
+  const matches = groups => (groups.every(id => typeof id === 'string') ? [groups] : groups).every(group => [group].flat().some(id => count(id)));
+  const items = [];
+  for (const rule of catalog.rules) {
+    if (rule.missing && matches(rule.missing)) continue;
+    if (rule.present && !matches(rule.present)) continue;
     if (rule.count) {
-        const count = countGroup(script, rule.count.characters);
-
-        if (rule.count.gt && count <= rule.count.gt) return false;
-        if (rule.count.lt && count >= rule.count.lt) return false;
-        if (rule.count.eq && count != rule.count.eq) return false;
+      const { characters, gt, lt, eq } = rule.count;
+      const total = characters.reduce((sum, id) => sum + count(id), 0);
+      if ((gt != null && total <= gt) || (lt != null && total >= lt) || (eq != null && total !== eq)) continue;
     }
-
-    return true;
-}
-
-function passesPresenceCheck(script, presence) {
-    let result;
-
-    for (let grp of presence) {
-        // AND all the groups
-        result = false;
-
-        for (let elt of grp) {
-            // OR all the elements of the group
-            if (recursivePresence(elt, script)) {
-                result = true;
-                break
-            }
-        }
-
-        if (!result) return false;
-    }
-
-    return true;
-}
-
-function countGroup(script, group) {
-    let total = 0;
-
-    for (let elt of group) {
-        // Count the presence of all the elements of the group in the script
-        total += recursivePresence(elt, script);
-    }
-
-    return total;
-}
-
-function recursivePresence(char, script) {
-    let total = 0;
-
-    if (groups[char]) {
-        for (var elt of groups[char]) {
-            total += recursivePresence(elt, script);
-        }
-    }
-
-    if (script.includes(char)) total++;
-
-    return total;
-}
-
-function checkScript(scriptJson) {
-    // Transform filecontent according to your specifications
-    outputInfo.replaceChildren();
-    outputWarning.replaceChildren();
-    outputError.replaceChildren();
-    scriptJson = scriptJson.map((item) => {
-        if (item.id === '_meta') {
-            return {
-                author: item.author,
-                name: item.name,
-                isOfficial: false,
-                id: item.id,
-            }
-        } else {
-            if (item.id) {
-                return {
-                    id: item.id
-                }
-            } else {
-                return {
-                    id: item
-                }
-            }
-        }
-    })
-
-    console.log(scriptJson);
-    scriptJson = scriptJson.filter((e) => e.id).map((e) => e.id)
-
-    for (let elt of rules) {
-        if (parseRule(elt, scriptJson)) {
-            const msg = document.createElement('li')
-
-            if (elt.note) {
-                msg.innerHTML = elt.note;
-                outputInfo.appendChild(msg);
-            } else if (elt.warning) {
-                msg.innerHTML = elt.warning;
-                
-                outputWarning.appendChild(msg);
-            } else if (elt.error) {
-                msg.innerHTML = elt.error;
-                outputError.appendChild(msg);
-            }
-
-            //output.appendChild(msg)
-        }
-    }
-}
-
-async function loadRoles() {
-    try {
-        const response = await fetch('botc/roles.json');
-        if (!response.ok) {
-            throw new Error('Soubor roles.json nelze nacíst. Zkontrolujte, že se nachází ve stejné složce jako HTML.');
-        }
-        const data = await response.json();
-        document.getElementById("rolesJson").value = JSON.stringify(data, null, 2);
-    } catch (e) {
-        alert("Chyba pri nacítání roles.json: " + e.message);
-    }
-}
-
-async function loadRolesCZ() {
-    try {
-        const response = await fetch('botc/rolescz.json');
-        if (!response.ok) {
-            throw new Error('Soubor roles.json nelze nacíst. Zkontrolujte, že se nachází ve stejné složce jako HTML.');
-        }
-        const data = await response.json();
-        document.getElementById("rolesJson").value = JSON.stringify(data, null, 2);
-    } catch (e) {
-        alert("Chyba pri nacítání roles.json: " + e.message);
-    }
-    try {
-        const response = await fetch('botc/nightsheet.json');
-        if (!response.ok) {
-            throw new Error('Soubor roles.json nelze nacíst. Zkontrolujte, že se nachází ve stejné složce jako HTML.');
-        }
-        const data = await response.json();
-        document.getElementById("nightOrderSheet").value = JSON.stringify(data, null, 2);
-    } catch (e) {
-        alert("Chyba pri nacítání roles.json: " + e.message);
-    }
-    try {
-        const response = await fetch('botc/nightordercz.json');
-        if (!response.ok) {
-            throw new Error('Soubor roles.json nelze nacíst. Zkontrolujte, že se nachází ve stejné složce jako HTML.');
-        }
-        const data = await response.json();
-        document.getElementById("nightOrderTmp").value = JSON.stringify(data, null, 2);
-    } catch (e) {
-        alert("Chyba pri nacítání roles.json: " + e.message);
-    }
-}
-
-function TranslateScript() {
-    try {
-        const scriptText = document.getElementById("scriptJson").value;
-        const rolesText = document.getElementById("rolesJson").value;
-
-        let scriptRaw = JSON.parse(scriptText);
-        let rolesRaw = JSON.parse(rolesText);
-
-        // Normalizace vstupu rolesRaw na pole objektu s id
-        const roles = rolesRaw.map(item => {
-            if (typeof item === "string") {
-                return {
-                    id: item
-                };
-            } else {
-                return item;
-            }
-        });
-
-        const rolesMap = {};
-        roles.forEach(role => {
-            if (role.id) {
-                rolesMap[role.id] = role;
-            }
-        });
-
-        // Normalizace vstupu scriptRaw na pole objektu s id
-        const script = scriptRaw.map(item => {
-            if (typeof item === "string") {
-                return {
-                    id: item
-                };
-            } else {
-                return item;
-            }
-        });
-
-        // Normální preklad (translatedScriptJson)
-        const translated = script.map(entry => {
-            if (!entry.id) return entry;
-            const roleData = rolesMap[entry.id];
-            if (roleData) {
-                const {
-                    image,
-                    ...rest
-                } = roleData; // odstranení "image"
-                return {
-                    ...rest
-                };
-            } else {
-                return entry;
-            }
-        });
-
-        // CZ preklad (translatedScriptCZ)
-        const translatedCZ = script.map(entry => {
-            if (!entry.id) return entry;
-            const roleData = rolesMap[entry.id];
-            if (roleData) {
-                const newEntry = {
-                    ...roleData
-                };
-                newEntry.id = entry.id + "cz";
-                return newEntry;
-            } else {
-                return entry;
-            }
-        });
-
-        // Výstupy do textových polí
-        document.getElementById("translatedScriptJson").value = JSON.stringify(translated, null, 2);
-        document.getElementById("translatedScriptCZ").value = JSON.stringify(translatedCZ, null, 2);
-
-    } catch (e) {
-        alert("Chyba pri parsování JSONu: " + e.message);
-    }
-}
-
-function saveJsonFromElement(elementId, defaultFilename = "download.json") {
-    const dataStr = document.getElementById(elementId).value;
-    if (!dataStr) {
-        alert("Nejprve vygeneruj data pro uložení.");
-        return;
-    }
-
-    const blob = new Blob([dataStr], {
-        type: "application/json"
-    });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = defaultFilename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-function formatRoles(rolesArray) {
-    let html = '';
-    rolesArray.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img height='30px' width='' class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-        return html;
-    });
-}
-
-function generateScript() {
-    /*const req = new XMLHttpRequest();
-    req.open('GET', '/json/cats.json', true);
-    req.send();
-    req.onload = function () {
-      const json = JSON.parse(req.responseText);
-      let html = '';
-      json.forEach(function (val) {
-        html += "<div class = 'cat'>";
-        // Add your code below this line
-
-        // Add your code above this line
-        html += '</div><br>';
-      });
-      document.getElementsByClassName('message')[0].innerHTML = html;
-    };*/
-    TranslateScript();
-
-    let scriptRaw = JSON.parse(document.getElementById("scriptJson").value);
-    try {
-        checkScript(scriptRaw);
-    } catch (e) {
-        if (e.name == 'SyntaxError') {
-            alert('Error while parsing file');
-        } else {
-            throw e;
-        }
-    }
-    loadAndRender(scriptRaw);
-    const scriptText = document.getElementById("translatedScriptCZ").value;
-    const json = JSON.parse(scriptText);
-    if ( json[0].id == "_meta" )
-    {
-        document.getElementById("scriptname").value = json[0].name;
-        document.getElementById("scriptauthor").value = json[0].author;
-    }
-    let html = '';
-    countOfTownsfolk = 0;
-    countOfOutsiders = 0;
-    countOfMinions = 0;
-    countOfDemons = 0;
-
-    json.forEach(function(val) {
-        if (val.team == "townsfolk")
-            countOfTownsfolk += 1;
-        if (val.team == "outsider")
-            countOfOutsiders += 1;
-        if (val.team == "demon")
-            countOfDemons += 1;
-        if (val.team == "minion")
-            countOfMinions += 1;
-    });
-
-    const canvas = document.getElementById("canvas");
-
-    const dataURL = canvas.toDataURL(); // PNG base64
-
-
-    var linesForTownsfolk = Math.round(countOfTownsfolk / 2);
-    TownsfolkLines = linesForTownsfolk;
-    //var townsfolksHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + "px";
-    //document.documentElement.style.setProperty("--scriptpanel-townsfolk-height", townsfolksHeight);
-    
-    var linesForOutsiders = Math.round(countOfOutsiders / 2);
-    OutsiderLines = linesForOutsiders;
-    //var outsiderssHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + "px";
-    //document.documentElement.style.setProperty("--scriptpanel-outsider-height", outsiderssHeight);
-    var linesForMinions = Math.round(countOfMinions / 2);
-    MinionLines = linesForMinions;
-    //var minionsHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + "px";
-    //document.documentElement.style.setProperty("--scriptpanel-minion-height", minionsHeight);
-    var linesForDemons = Math.round(countOfDemons / 2);
-    DemonLines = linesForDemons;
-    //var demonsHeight = Number(roleHeightslider.value * DemonLines) + "px";
-    //document.documentElement.style.setProperty("--scriptpanel-demon-height", demonsHeight);
-
-    var townsfolksHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(TitleHeightSlider.value) + Number(75) + "px";
-    var townsfolkBodyHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(TitleHeightSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-townsfolk-height", townsfolksHeight);
-    document.documentElement.style.setProperty("--townsfolk-height", townsfolkBodyHeight);
-
-    var outsiderssHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + Number(75) + "px";
-    var outsidersBodyHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-outsider-height", outsiderssHeight);
-    document.documentElement.style.setProperty("--outsider-height", outsidersBodyHeight);
-
-    var minionsHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + Number(75) + "px";
-    var minionsBodyHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-minion-height", minionsHeight);
-    document.documentElement.style.setProperty("--minion-height", minionsBodyHeight);
-    
-    var demonsHeight = Number(roleHeightslider.value * DemonLines) + Number(75) + "px";
-    var demonsBodyHeight = Number(roleHeightslider.value * DemonLines)  + "px";
-    document.documentElement.style.setProperty("--scriptpanel-demon-height", demonsHeight);
-    document.documentElement.style.setProperty("--demon-height", demonsBodyHeight);
-
-    var TotalLines = linesForTownsfolk + linesForOutsiders + linesForMinions + linesForDemons;
-
-    var townsfolkArray = json.slice(1, countOfTownsfolk + 1);
-    var townsfolkArrayOne = json.slice(1, Math.round(countOfTownsfolk / 2) + 1);
-    var townsfolkArrayTwo = json.slice(Math.round(countOfTownsfolk / 2) + 1, countOfTownsfolk + 1);
-    var OutsidersArray = json.slice(countOfTownsfolk + 1, countOfTownsfolk + countOfOutsiders + 1);
-    var outsidersArrayOne = json.slice(countOfTownsfolk + 1, countOfTownsfolk + Math.round(countOfOutsiders / 2) + 1);
-    var outsidersArrayTwo = json.slice(countOfTownsfolk + Math.round(countOfOutsiders / 2) + 1, countOfTownsfolk + countOfOutsiders + 1);
-    var MinionsArray = json.slice(countOfTownsfolk + countOfOutsiders + 1, countOfTownsfolk + countOfOutsiders + countOfMinions + 1);
-    var minionsArrayOne = json.slice(countOfTownsfolk + countOfOutsiders + 1, countOfTownsfolk + countOfOutsiders + Math.round(countOfMinions / 2) + 1);
-    var minionsArrayTwo = json.slice(countOfTownsfolk + countOfOutsiders + Math.round(countOfMinions / 2) + 1, countOfTownsfolk + countOfOutsiders + countOfMinions + 1);
-    var DemonsArray = json.slice(countOfTownsfolk + countOfOutsiders + countOfMinions + 1);
-    var demonsArrayOne = json.slice(countOfTownsfolk + countOfOutsiders + countOfMinions + 1, countOfTownsfolk + countOfOutsiders + countOfMinions + Math.round(countOfDemons / 2) + 1);
-    var demonsArrayTwo = json.slice(countOfTownsfolk + countOfOutsiders + countOfMinions + Math.round(countOfDemons / 2) + 1, countOfTownsfolk + countOfOutsiders + countOfMinions + countOfDemons + 1);
-
-
-    html += "<div id='script' class='script'>";
-    html += "<div class='scriptpanel'>"; <!-- todo -->
-    html += "<div class='scriptpanel-townsfolk'><span class='scriptpanel-text'>Měšťan</span></div>";
-    html += "<div class='scriptpanel-outsider'><span class='scriptpanel-text'>Podivín</span></div>";
-    html += "<div class='scriptpanel-minion'><span class='scriptpanel-text'>Přisluhovač</span></div>";
-    html += "<div class='scriptpanel-demon'><span class='scriptpanel-text'>Démon</span></div>";
-    html += "</div>";
-    html += "<div class='scriptbody'>";
-    html += "<div class='scriptname'>";
-    const srcLogo = document.getElementById("scriptlogo").getAttribute('src');
-    if (srcLogo) {
-        html += "<img class='scriptlogo' src='" + document.getElementById("scriptlogo").src + "'>";
-    }
-    html += "<div class='scriptnametext'>" + document.getElementById("scriptname").value + "</div>";
-    html += "<div class='scriptauthor' > &copy; ";
-    html += document.getElementById("scriptauthor").value + "</div></div>";
-    //html += countOfTownsfolk + "(" + Math.round(countOfTownsfolk / 2) + ")" + "-" + countOfOutsiders + "-" + countOfMinions + "-" + countOfDemons;
-    html += "<img class='separator' src='botc/separator-townsfolk.png'>"
-    //var townsfolkHeight = Number(roleHeightslider.value * linesForTownsfolk) + Number(TownsfolkOffsetSlider.value);
-    html += "<div class='townsfolkblock'><div class='townsfolk'>";
-    html += "<div>";
-    townsfolkArrayOne.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "<div>";
-    townsfolkArrayTwo.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "</div>"; //end of townsfolk
-    html += "</div>"; //end of townsfolkblock
-    html += "<img class='separator' src='botc/separator-outsider.png'>"
-    //var outsiderHeight = Number(roleHeightslider.value * linesForOutsiders) + Number(MinionOffsetSlider.value) + Number(10);
-    html += "<div class='outsider'>";
-    html += "<div>";
-    outsidersArrayOne.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "<div>";
-    outsidersArrayTwo.forEach(function(val) {
-        html += "<div class = 'role''>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "</div>"; //end of outsider
-    html += "<img class='separator' src='botc/separator-minions.png'>"
-    //var minionHeight = Number(roleHeightslider.value * linesForMinions) + Number(DemonOffsetSlider.value) + Number(10);
-    html += "<div class='minion'>";
-    html += "<div>";
-    minionsArrayOne.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "<div>";
-    minionsArrayTwo.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "</div>"; //end of minions
-    html += "<img class='separator' src='botc/separator-demons.png'>"
-    html += "<div class='demon'>";
-    html += "<div>";
-    demonsArrayOne.forEach(function(val) {
-        html += "<div class = 'role'>";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "<div>";
-    demonsArrayTwo.forEach(function(val) {
-        html += "<div class = 'role' >";
-        // Add your code below this line
-        html += "<img class='roleikon' src = '" + val.image + "''>";
-        html += "<p class='roledescription' ";
-        if (val.team == "townsfolk" || val.team == "outsider")
-            html += "style='color:blue;'";
-        else
-            html += "style='color:red;'";
-        html += ">" + val.name + "<br>";
-        html += "<span class='roledetail'>" + val.ability + "</span></p>"
-        // Add your code above this line
-        html += '</div><br>';
-    });
-    html += "</div>"; //end of column
-    html += "</div>"; //end of demons
-    html += "</div>"; //end of scriptbody
-    html += "</div>"; //end of script
-    html = html.replaceAll("Each night", "<b>Each night</b>");
-    html = html.replaceAll("Each night*", "<b>Each night-</b>");
-    html = html.replaceAll("Každou noc", "<b>Každou noc</b>");
-    html = html.replaceAll("Každou noc*", "<b>Každou noc*</b>");
-    html = html.replaceAll("Jednou za hru ", "<b>Jednou za hru </b>");
-    html = html.replaceAll("Jednou za hru, v noci", "<b>Jednou za hru, v noci</b>");
-    html = html.replaceAll("Začínáš s informací", "<b>Začínáš s informací</b>");
-    document.getElementsByClassName('message')[0].innerHTML = html;
-
-    const element = document.getElementById("script");
-    element.style.backgroundImage = `url(${dataURL})`;
-}
-
-
-
-function testSetup() {
-    //document.getElementById("scriptJson").value = '[{"id":"_meta","author":"Petr","name":"No one is safe"},"clockmaker","investigator","bountyhunter","villageidiot","fortuneteller","lycanthrope","towncrier","amnesiac","poppygrower","alchemist","minstrel","virgin","banshee","mutant","drunk","lunatic","snitch","godfather","boffin","poisoner","fearmonger","imp","fanggu","nodashii","kazali"]';
-    //document.getElementById("scriptJson")[0].innerHTML = "[{'id:'_meta','author':'Petr','name':'No one is safe"},"clockmaker","investigator","bountyhunter","villageidiot","fortuneteller","lycanthrope","towncrier","amnesiac","poppygrower","alchemist","minstrel","virgin","banshee","mutant","drunk","lunatic","snitch","godfather","boffin","poisoner","fearmonger","imp","fanggu","nodashii","kazali"]";
-    loadRolesCZ();
-    updateHeight();
-    updateTitleHeight();
-    //TranslateScript();
-    //generateScript();
-}
-
-/*function putImage()
-{
-  var canvas1 = document.getElementById("canvasSignature");        
-  if (canvas1.getContext) {
-     var ctx = canvas1.getContext("2d");                
-     var myImage = canvas1.toDataURL("image/png");      
+    const message = rule.error || rule.warning || rule.note;
+    if (message) items.push(el('li', '', message.replace(/<[^>]*>/g, '')));
   }
-  var imageElement = document.getElementById("MyPix");  
-  imageElement.src = myImage;                           
-
-}  */
-
-function renderJinxTableWithImages(idObjects, jinxData, rolesData, tableId) {
-    
-    let html = ''
-    html += "<div class='jinxlist'>";
-    html += "<div class='scriptname' style=' font-size: " + TitleHeightSlider.value + "px;" + "'>";
-    const srcLogo = document.getElementById("scriptlogo").getAttribute('src');
-    if (srcLogo) {
-        html += "<img class='scriptlogo' src='" + document.getElementById("scriptlogo").src + "'>";
+  field('checks').hidden = !items.length;
+  field('check-list').replaceChildren(...items);
+}
+function generate({ refreshMetadata = false } = {}) {
+  try {
+    const parsed = roleList(parse(field('source').value));
+    if (!parsed.picked.size) throw Error(parsed.missing.size ? 'Neznámá ID: ' + [...parsed.missing].join(', ') : 'Přidej alespoň jednu postavu.');
+    for (const [id, key] of [['title', 'name'], ['author', 'author']]) {
+      const current = parsed.meta[key];
+      if (refreshMetadata || !result || current !== result.meta[key]) {
+        field(id).value = typeof current === 'string' ? current : '';
+      }
     }
-    html += document.getElementById("scriptname").value + "</div><br><br>";
-    html += "<div class='jinxcolumns'><div class='nightorderlist'>";
+    result = parsed;
+    render();
+    renderChecks(parsed.picked);
+    status(parsed.missing.size ? 'Vynechaná neznámá ID: ' + [...parsed.missing].join(', ') : 'Vygenerováno · ' + parsed.picked.size + ' postav', !!parsed.missing.size);
+  } catch (error) {
+    status(error instanceof SyntaxError ? 'Neplatný JSON. Zkontroluj uvozovky, čárky a závorky.' : error.message, true);
+  }
+}
+function selectTab(tab) {
+  for (const item of tabs) {
+    item.setAttribute('aria-selected', String(item === tab));
+    item.tabIndex = item === tab ? 0 : -1;
+  }
+  view = tab.dataset.view;
+  sheet.setAttribute('aria-labelledby', tab.id);
+  render();
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', event => {
+    const index = tabs.indexOf(tab);
+    const next = { ArrowRight: tabs[(index + 1) % tabs.length], ArrowLeft: tabs[(index + tabs.length - 1) % tabs.length], Home: tabs[0], End: tabs.at(-1) }[event.key];
+    if (!next) return;
+    event.preventDefault();
+    selectTab(next);
+    next.focus();
+  });
+}
+function insertSource(text) {
+  field('source').value = text;
+  generate({ refreshMetadata: true });
+}
+field('upload').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try { insertSource(await file.text()); }
+  catch { status('Soubor se nepodařilo načíst.', true); }
+  event.target.value = '';
+});
+field('sample').addEventListener('click', () => insertSource(JSON.stringify(sample, null, 2)));
+field('generate').addEventListener('click', () => generate());
+const appearanceRanges = {
+  size: '--sheet-size',
+  'icon-size': '--icon-size',
+  'logo-size': '--logo-size',
+  'jinx-size': '--jinx-size',
+  'divider-before': '--divider-before',
+  'divider-after': '--divider-after'
+};
+function updateAppearanceValues() {
+  for (const [id, property] of Object.entries(appearanceRanges)) {
+    const value = field(id).value;
+    const automatic = id === 'jinx-size' && value === '0';
+    sheet.style.setProperty(property, automatic ? '' : value + 'px');
+    field(id + '-value').value = automatic ? 'Podle textu' : value + ' px';
+  }
+}
+for (const id of Object.keys(appearanceRanges)) field(id).addEventListener('input', updateAppearanceValues);
+for (const id of ['title','author','accent','stripColor','strip-style','english-names','bootlegger-placement']) field(id).addEventListener('input', render);
+const paperOptions = [...document.querySelectorAll('input[name=paper]')];
+for (const option of paperOptions) {
+  option.addEventListener('change', () => {
+    if (background) URL.revokeObjectURL(background);
+    background = '';
+    field('background').value = '';
+    field('paper-selection').textContent = option.labels[0].textContent.trim();
+    render();
+  });
+}
+for (const id of ['logo', 'background']) {
+  field(id).addEventListener('change', event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      status('Vyber obrázek.', true);
+      event.target.value = '';
+      return;
+    }
+    const value = URL.createObjectURL(file);
+    if (id === 'logo') { if (logo) URL.revokeObjectURL(logo); logo = value; }
+    else {
+      if (background) URL.revokeObjectURL(background);
+      background = value;
+      field('paper-selection').textContent = 'Vlastní pozadí';
+    }
+    render();
+  });
+}
+field('reset').addEventListener('click', () => {
+  if (logo) URL.revokeObjectURL(logo);
+  if (background) URL.revokeObjectURL(background);
+  logo = background = '';
+  paperOptions[0].checked = true;
+  field('paper-selection').textContent = paperOptions[0].labels[0].textContent.trim();
+  field('english-names').checked = false;
+  field('bootlegger-placement').value = 'script';
+  for (const id of Object.keys(appearanceRanges)) field(id).value = field(id).defaultValue;
+  for (const [id, value] of Object.entries({ logo: '', background: '', accent: '#743732', stripColor: '#743732', 'strip-style': 'smooth' })) field(id).value = value;
+  render();
+});
+const projectSettings = [
+  'title', 'author', 'accent', 'stripColor', 'strip-style', 'script-copies', 'bootlegger-placement',
+  ...Object.keys(appearanceRanges)
+];
 
-    const idList = idObjects.map(obj => obj.id);
-
-    // mapa rolí
-    const roleMap = {};
-    rolesData.forEach(role => {
-        roleMap[role.id] = role;
-    });
-    Object.values(jinxData).forEach(sheet => {
-        sheet.forEach(row => {
-            const first = row["JSON 1st"];
-            const second = row["JSON 2nd"];
-
-            if (idList.includes(first) && idList.includes(second)) {
-                const img1 = roleMap[first]?.image || "";
-                const img2 = roleMap[second]?.image || "";
-
-                html += "<div class='orderrole'>";
-                html += "<img class='nightikon' src = '" + img1 + "''>";
-                html += "<img class='nightikon' src = '" + img2 + "''>";
-                html += "<p class='nightroledescription'" ;
-                    if (roleMap[first]?.team == "townsfolk" || roleMap[first]?.team == "outsider")
-                        html += "style='color:blue;'";
-                    else
-                        html += "style='color:red;'";
-                    html += ">" + roleMap[first]?.name;// + "<br>";
-                html += "</span><span style='color:black;'> & </span>";
-                html += "<span ";
-                    if (roleMap[second]?.team == "townsfolk" || roleMap[second]?.team == "outsider")
-                        html += "style='color:blue;'";
-                    else
-                        html += "style='color:red;'";
-                    html += ">" + roleMap[second]?.name + "</span><br>";
-                html += "<span class='nightdetail'>" + row["Jinx"] + "</span></p>"
-                html += "</div>";
-            }
-        });
-    });
-    html += "</div></div>";
-    console.log(html);
-
-    const scriptText = document.getElementById("translatedScriptCZ").value;
-    const scriptJson = JSON.parse(scriptText);
-
-    const nightOrderTmp = document.getElementById("nightOrderTmp").value;
-    const nightOrderJsonTmp = JSON.parse(nightOrderTmp);
-
-    const nightOrder = document.getElementById("nightOrderSheet").value;
-    const json = JSON.parse(nightOrder);
-    /*try {
-            const response = await fetch('botc/nightsheet.json');
-            if (!response.ok) {
-              throw new Error('Soubor roles.json nelze nacíst. Zkontrolujte, že se nachází ve stejné složce jako HTML.');
-            }
-            const data = await response.json();
-            var nightOrderString = JSON.stringify(data, null, 2);
-          } catch (e) {
-            alert("Chyba pri nacítání roles.json: " + e.message);
-          }*/
-    html += "<div class='scriptname' style=' font-size: " + TitleHeightSlider.value + "px;" + "'>";
-    html += "První noc pořadí" + "</div><br><div class='smallorderlist'>";
-    json.firstNight.forEach(function(val) {
-
-        if (['DAWN', 'DUSK', 'DEMON', 'MINION'].includes(val)) {
-            nightOrderJsonTmp.forEach(function(tmp) {
-                if (val == tmp.id) {
-                    html += "<img class='arrowimg' src = 'botc/arrow.png'><img class='tmpikon' src = '" + tmp.image + "''>";
-                }
-            });
-        } else {
-            scriptJson.forEach(function(role) {
-                if (role.id == (val + "cz")) {
-                    html += "<img class='arrowimg' src = 'botc/arrow.png'><img class='nightikon' src = '" + role.image + "''>";
-                }
-            });
-        }
-    });
-    html += "</div>";
-
-    html += "<div class='scriptname' style=' font-size: " + TitleHeightSlider.value + "px;" + "'>";
-    html += "další noci pořadí" + "</div><br><div class='smallorderlist'>";
-    json.otherNight.forEach(function(val) {
-
-        if (['DAWN', 'DUSK', 'DEMON', 'MINION'].includes(val)) {
-            nightOrderJsonTmp.forEach(function(tmp) {
-                if (val == tmp.id) {
-                    html += "<img class='arrowimg' src = 'botc/arrow.png'><img class='tmpikon' src = '" + tmp.image + "''>";
-                }
-            });
-        } else {
-            scriptJson.forEach(function(role) {
-                if (role.id == (val + "cz")) {
-                    html += "<img class='arrowimg' src = 'botc/arrow.png'><img class='nightikon' src = '" + role.image + "''>";
-                }
-            });
-        }
-    });
-    html += "</div>";
-    console.log(html);
-    
-    document.getElementsByClassName('jinxImage')[0].innerHTML = html;
+async function embedProjectImage(url) {
+  if (!url || url.startsWith('data:')) return url || '';
+  const blob = await (await fetch(url)).blob();
+  return readImageData(blob);
 }
 
-
-function loadAndRender(scriptRaw) {
-    console.log(scriptRaw);
-
-    Promise.all([
-            fetch("botc/jinx_list.json").then(r => r.json()),
-            fetch("botc/rolescz.json").then(r => r.json())
-        ])
-        .then(([jinxData, rolesData]) => {
-            const script = scriptRaw.map(item => {
-            if (typeof item === "string") {
-                return {
-                    id: item
-                };
-            } else {
-                return item;
-            }
-            });
-            renderJinxTableWithImages(script, jinxData, rolesData, "jinxTable");
-        });
-}
-
-function generateNightOrder() {
-
-    const scriptText = document.getElementById("translatedScriptCZ").value;
-    const scriptJson = JSON.parse(scriptText);
-
-    const nightOrderTmp = document.getElementById("nightOrderTmp").value;
-    const nightOrderJsonTmp = JSON.parse(nightOrderTmp);
-
-    const nightOrder = document.getElementById("nightOrderSheet").value;
-    const json = JSON.parse(nightOrder);
-    /*try {
-            const response = await fetch('botc/nightsheet.json');
-            if (!response.ok) {
-              throw new Error('Soubor roles.json nelze nacíst. Zkontrolujte, že se nachází ve stejné složce jako HTML.');
-            }
-            const data = await response.json();
-            var nightOrderString = JSON.stringify(data, null, 2);
-          } catch (e) {
-            alert("Chyba pri nacítání roles.json: " + e.message);
-          }*/
-
-    let html = '';
-    //json.forEach(function (val) {
-    html += "<div class='nightorder'>";
-    html += "<div class='nightordercolumns'><div class='nightorderlist'>";
-    html += "<div class='scriptname' style=' font-size: " + TitleHeightSlider.value + "px;" + "'>";
-    const srcLogo = document.getElementById("scriptlogo").getAttribute('src');
-    if (srcLogo) {
-        html += "<img class='scriptlogo' src='" + document.getElementById("scriptlogo").src + "'>";
-    }
-    html += document.getElementById("scriptname").value + "</div>";
-    /*val.firstNight.forEach( function (role) {
-      html += "<div>" + role + "</div>";
-    });*/
-    json.firstNight.forEach(function(val) {
-
-        if (['DAWN', 'DUSK', 'DEMON', 'MINION'].includes(val)) {
-            nightOrderJsonTmp.forEach(function(tmp) {
-                if (val == tmp.id) {
-                    html += "<div class='orderrole'>";
-                    html += "<img class='tmpikon' src = '" + tmp.image + "''>";
-                    html += "<p class='nightroledescription' ";
-                    html += ">" + tmp.name + "<br>";
-                    html += "<span class='nightdetail'>" + tmp.firstNightReminder + "</span></p>"
-                    html += "</div>";
-                }
-            });
-        } else {
-            //html += "<div class='orderrole'>" + val + "</div>";
-            scriptJson.forEach(function(role) {
-
-                //html += "<div class='orderrole'>" + role.id +"/" + val + "</div>";
-                if (role.id == (val + "cz")) {
-                    html += "<div class='orderrole'>";
-                    html += "<img class='nightikon' src = '" + role.image + "''>";
-                    html += "<p class='nightroledescription' ";
-                    if (role.team == "townsfolk" || role.team == "outsider")
-                        html += "style='color:blue;'";
-                    else
-                        html += "style='color:red;'";
-                    html += ">" + role.name + "<br>";
-                    html += "<span class='nightdetail'>" + role.firstNightReminder + "</span></p>"
-                    html += "</div>";
-                }
-            });
-        }
-        //html += "<div>" + val + "</div>";
-    });
-    html += "</div>";
-    html += "<div class='nightorderpanel'>" + "P<br>r<br>v<br>n<br>í<br><br>n<br>o<br>c" + "</div></div>";
-    html += "</div>";
-    document.getElementsByClassName('FirstNightOrderImage')[0].innerHTML = html;
-
-    html = '';
-    //json.forEach(function (val) {
-    html += "<div class='nightorder'>";
-    html += "<div class='nightordercolumns'><div class='nightorderlist'>";
-    html += "<div class='scriptname' style=' font-size: " + TitleHeightSlider.value + "px;" + "'>";
-    if (srcLogo) { 
-        html += "<img class='scriptlogo' src='" + document.getElementById("scriptlogo").src + "'>";
-    }
-    html += document.getElementById("scriptname").value + "</div>";
-    /*val.firstNight.forEach( function (role) {
-      html += "<div>" + role + "</div>";
-    });*/
-    json.otherNight.forEach(function(val) {
-
-        if (['DAWN', 'DUSK', 'DEMON', 'MINION'].includes(val)) {
-            nightOrderJsonTmp.forEach(function(tmp) {
-                if (val == tmp.id) {
-                    html += "<div class='orderrole'>";
-                    html += "<img class='tmpikon' src = '" + tmp.image + "''>";
-                    html += "<p class='nightroledescription' ";
-                    html += ">" + tmp.name + "<br>";
-                    html += "<span class='nightdetail'>" + tmp.otherNightReminder + "</span></p>"
-                    html += "</div>";
-                }
-            });
-        } else {
-            //html += "<div class='orderrole'>" + val + "</div>";
-            scriptJson.forEach(function(role) {
-
-                //html += "<div class='orderrole'>" + role.id +"/" + val + "</div>";
-                if (role.id == (val + "cz")) {
-                    html += "<div class='orderrole'>";
-                    html += "<img class='nightikon' src = '" + role.image + "''>";
-                    html += "<p class='nightroledescription' ";
-                    if (role.team == "townsfolk" || role.team == "outsider")
-                        html += "style='color:blue;'";
-                    else
-                        html += "style='color:red;'";
-                    html += ">" + role.name + "<br>";
-                    html += "<span class='nightdetail'>" + role.otherNightReminder + "</span></p>"
-                    html += "</div>";
-                }
-            });
-        }
-        //html += "<div>" + val + "</div>";
-    });
-    html += "</div>";
-    html += "<div class='nightorderpanel'>" + "D<br>a<br>l<br>š<br>í<br><br>n<br>o<br>c<br>i" + "</div></div>";
-    html += "</div>";
-    document.getElementsByClassName('OtherNightOrderImage')[0].innerHTML = html;
-    //});
-}
-
-document.getElementById('saveJinxPng').addEventListener('click', () => {
-    const element = document.getElementById('captureJinxImage');
-
-    html2canvas(element, {
-        scale: 2,
-        allowTaint: true,
-        useCORS: true,
-        width: 1024
-    }).then(canvas => {
-        const link = document.createElement('a');
-        link.download = 'jinx.png';
-        link.crossOrigin = 'anonymous';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-    });
-});
-
-document.getElementById('saveFirstPng').addEventListener('click', () => {
-    const element = document.getElementById('captureThisFirstNight');
-
-    html2canvas(element, {
-        scale: 2,
-        allowTaint: true,
-        useCORS: true
-    }).then(canvas => {
-        const link = document.createElement('a');
-        link.download = 'firstNight.png';
-        link.crossOrigin = 'anonymous';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-    });
-});
-
-document.getElementById('saveOtherPng').addEventListener('click', () => {
-    const element = document.getElementById('captureThisOtherNight');
-
-    html2canvas(element, {
-        scale: 2,
-        allowTaint: true,
-        useCORS: true
-    }).then(canvas => {
-        const link = document.createElement('a');
-        link.download = 'otherNight.png';
-        link.crossOrigin = 'anonymous';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-    });
-});
-
-document.getElementById('saveScriptPng').addEventListener('click', () => {
-    const element = document.getElementById('captureScript');
-
-    html2canvas(element, {
-        scale: 2
-    }).then(canvas => {
-        const link = document.createElement('a');
-        link.download = 'script.png';
-        link.crossOrigin = 'anonymous';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-    });
-});
-
-
-
-
-// Posloucháme změnu souboru
-/*fileInput.addEventListener('change', (event) => {
-  const file = event.target.files[0]; // vybraný soubor
-      
-  if (file) {
+function readImageData(blob) {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = (e) => {
-      logo.src = e.target.result; // změní src na vybraný obrázek
-    };
-    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function verifyProjectImage(data) {
+  if (data === '') return;
+  if (typeof data !== 'string' || !/^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(data)) {
+    throw Error('Projekt obsahuje neplatný obrázek.');
   }
-});*/
-const fileInput = document.getElementById("fileInput");
-const imgLogo = document.querySelector("#scriptlogo");
+  const image = new Image();
+  image.src = data;
+  await image.decode();
+}
 
-fileInput.addEventListener("change", function() {
-    const file = this.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            imgLogo.src = e.target.result; // nastavíme src na obsah vybraného souboru
-        };
-        reader.readAsDataURL(file);
-    }
-    if (fileInput.files.length > 0) {
-      fileName.textContent = fileInput.files[0].name;
-    } else {
-      fileName.textContent = "Nebyl vybrán žádný soubor";
-    }
+function projectRoles(source, customRoles = homebrew) {
+  if (typeof source !== 'string') throw Error('V projektu chybí JSON postav.');
+  const parsed = roleList(parse(source), customRoles);
+  if (!parsed.picked.size && !customRoles.size) throw Error('Projekt musí obsahovat alespoň jednu známou nebo vlastní postavu.');
+  return parsed;
+}
+
+field('save-project').addEventListener('click', async () => {
+  const button = field('save-project');
+  button.disabled = true;
+  try {
+    const source = field('source').value;
+    projectRoles(source);
+    const settings = Object.fromEntries(projectSettings.map(id => [id, field(id).value]));
+    if (!field('script-copies').checkValidity()) throw Error('Zadej platný počet kopií scriptu.');
+    const project = {
+      format: 'krvava-hodina-project',
+      version: 1,
+      source,
+      homebrew: [...homebrew.values()],
+      settings,
+      paper: paperOptions.find(option => option.checked).value,
+      englishNames: field('english-names').checked
+    };
+    [project.logo, project.background] = await Promise.all([embedProjectImage(logo), embedProjectImage(background)]);
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = el('a');
+    link.href = url;
+    link.download = (settings.title.trim() || 'krvava-hodina') + '.projekt.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    status('Projekt je připravený ke stažení.');
+  } catch (error) {
+    status(error instanceof SyntaxError ? 'Před uložením oprav JSON postav.' : error.message, true);
+  } finally {
+    button.disabled = false;
+  }
 });
 
-backroundInput.addEventListener("change", function() {
-    const file = this.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            imgBackground.src = e.target.result; // nastavíme src na obsah vybraného souboru
-        };
-        reader.readAsDataURL(file);
+field('load-project').addEventListener('change', async event => {
+  const input = event.target;
+  const file = input.files[0];
+  if (!file) return;
+  input.disabled = true;
+  try {
+    const project = parse(await file.text());
+    if (project?.format !== 'krvava-hodina-project' || project.version !== 1) {
+      throw Error('Vyber soubor projektu vygenerovaný tímto webem.');
     }
-    if (fileInput.files.length > 0) {
-      backgroundName.textContent = fileInput.files[0].name;
-    } else {
-      backgroundName.textContent = "Nebyl vybrán žádný soubor";
+    const customRoles = await loadHomebrew(project.homebrew ?? []);
+    const parsed = projectRoles(project.source, customRoles);
+    const paper = paperOptions.find(option => option.value === project.paper);
+    if (!paper || typeof project.englishNames !== 'boolean') throw Error('Projekt obsahuje neplatné nastavení.');
+    const settings = { 'bootlegger-placement': 'script', ...project.settings };
+    for (const id of projectSettings) {
+      const value = settings[id];
+      const control = field(id).cloneNode(true);
+      if (typeof value !== 'string') throw Error('Projekt obsahuje neplatné nastavení.');
+      control.value = value;
+      if (control.value !== value || !control.checkValidity()) throw Error('Projekt obsahuje neplatné nastavení.');
     }
+    await Promise.all([verifyProjectImage(project.logo), verifyProjectImage(project.background)]);
+
+    if (logo) URL.revokeObjectURL(logo);
+    if (background) URL.revokeObjectURL(background);
+    logo = project.logo;
+    background = project.background;
+    field('logo').value = '';
+    field('background').value = '';
+    field('source').value = project.source;
+    for (const id of projectSettings) field(id).value = settings[id];
+    paper.checked = true;
+    field('paper-selection').textContent = background ? 'Vlastní pozadí' : paper.labels[0].textContent.trim();
+    field('english-names').checked = project.englishNames;
+    homebrew = customRoles;
+    resetHomebrewForm();
+    renderHomebrewList();
+    result = parsed;
+    render();
+    renderChecks(parsed.picked);
+    status(parsed.missing.size ? 'Projekt načten. Neznámá ID: ' + [...parsed.missing].join(', ') : 'Projekt načten.', !!parsed.missing.size);
+  } catch (error) {
+    status(error instanceof SyntaxError ? 'Soubor projektu není platný JSON.' : error.message, true);
+  } finally {
+    input.value = '';
+    input.disabled = false;
+  }
 });
-
-const backroundReset = document.getElementById("backroundInput");
-
-function resetBackground() {
-    imgBackground.src = "botc/puppetTheater.png";
-    backgroundName.textContent = "Nebyl vybrán žádný soubor";
+const editorTabs = [field('edit-script-tab'), field('edit-homebrew-tab')];
+function selectEditorTab(selected) {
+  for (const tab of editorTabs) {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    field(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const tab of editorTabs) {
+  tab.addEventListener('click', () => selectEditorTab(tab));
+  tab.addEventListener('keydown', event => {
+    const next = { ArrowLeft: editorTabs.find(item => item !== tab), ArrowRight: editorTabs.find(item => item !== tab), Home: editorTabs[0], End: editorTabs[1] }[event.key];
+    if (!next) return;
+    event.preventDefault();
+    selectEditorTab(next);
+    next.focus();
+  });
 }
 
-
-
-function updateHeight() {
-
-
-    /*const roles = document.querySelectorAll(".role");
-    const newHeight = roleHeightslider.value + "px";
-    valueText.textContent = newHeight;
-    roles.forEach(role => {
-      role.style.height = newHeight;
-    });*/
-    const newHeight = roleHeightslider.value + "px";
-    roleHeightsliderValueText.textContent = newHeight;
-
-    // nastavíme CSS proměnnou na rootu
-    document.documentElement.style.setProperty("--role-height", newHeight);
-    //var townsfolksHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(117) + "px";
-    var townsfolksHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(TitleHeightSlider.value) + Number(75) + "px";
-    var townsfolkBodyHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(TitleHeightSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-townsfolk-height", townsfolksHeight);
-    document.documentElement.style.setProperty("--townsfolk-height", townsfolkBodyHeight);
-
-    var outsiderssHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + Number(75) + "px";
-    var outsidersBodyHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-outsider-height", outsiderssHeight);
-    document.documentElement.style.setProperty("--outsider-height", outsidersBodyHeight);
-
-    var minionsHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + Number(75) + "px";
-    var minionsBodyHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-minion-height", minionsHeight);
-    document.documentElement.style.setProperty("--minion-height", minionsBodyHeight);
-    
-    var demonsHeight = Number(roleHeightslider.value * DemonLines) + Number(75) + "px";
-    var demonsBodyHeight = Number(roleHeightslider.value * DemonLines)  + "px";
-    document.documentElement.style.setProperty("--scriptpanel-demon-height", demonsHeight);
-    document.documentElement.style.setProperty("--demon-height", demonsBodyHeight);
-
-    const offSetPanel = Number(TitleHeightSlider.value) + Number(40) + "px";
-    document.documentElement.style.setProperty("--panel-marging-top", offSetPanel);
+const homebrewFields = ['id', 'name', 'nameEn', 'ability', 'firstNightReminder', 'otherNightReminder', 'team'];
+let editingHomebrewId = '';
+function validateHomebrew(role, existing, editing = '') {
+  if (!homebrewFields.every(key => typeof role?.[key] === 'string')) throw Error('Neplatná data Homebrew postavy.');
+  const id = normalized(role.id);
+  if (!/^[a-z0-9_-]+$/i.test(role.id) || !id || role.id.toLowerCase() === '_meta') throw Error('Zadej platné ID postavy.');
+  if (Object.hasOwn(phases, id) || Object.hasOwn(phaseIds, role.id.toUpperCase()) ||
+      catalog.roles.some(entry => normalized(entry.id) === id)) throw Error('Toto ID už používají herní data.');
+  if (existing.has(id) && id !== editing) throw Error('Homebrew postava s tímto ID už existuje.');
+  if (!role.name.trim() || !role.ability.trim() || !Object.hasOwn(teams, role.team) || !role.image) {
+    throw Error('Vyplň název, schopnost, příslušnost a ikonu.');
+  }
+  return id;
 }
-
-
-function updateTitleHeight() {
-    heightSlider = TitleHeightSlider.value;
-    const offset = Number(heightSlider) + Number(10);
-    const newHeight = offset + "px";
-    const offSetPanel = Number(heightSlider) + Number(40) + "px"; //25 je polovina velikosti separatoru + 15 margin u nadpisu
-    const newFontSize = heightSlider + "px";
-    TitleHeightValueText.textContent = newFontSize;
-    document.documentElement.style.setProperty("--scriptname-height", newHeight);
-    document.documentElement.style.setProperty("--scriptname-font-size", newFontSize);
-
-    document.documentElement.style.setProperty("--panel-marging-top", offSetPanel);
-    
-    var townsfolksHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(TitleHeightSlider.value) + Number(75) + "px";
-    var townsfolkBodyHeight = Number(roleHeightslider.value * TownsfolkLines) + Number(TownsfolkOffsetSlider.value) + Number(TitleHeightSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-townsfolk-height", townsfolksHeight);
-    document.documentElement.style.setProperty("--townsfolk-height", townsfolkBodyHeight);
-
-    var outsiderssHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + Number(75) + "px";
-    var outsidersBodyHeight = Number(roleHeightslider.value * OutsiderLines) + Number(MinionOffsetSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-outsider-height", outsiderssHeight);
-    document.documentElement.style.setProperty("--outsider-height", outsidersBodyHeight);
-
-    var minionsHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + Number(75) + "px";
-    var minionsBodyHeight = Number(roleHeightslider.value * MinionLines) + Number(DemonOffsetSlider.value) + "px";
-    document.documentElement.style.setProperty("--scriptpanel-minion-height", minionsHeight);
-    document.documentElement.style.setProperty("--minion-height", minionsBodyHeight);
-    
-    var demonsHeight = Number(roleHeightslider.value * DemonLines) + Number(75) + "px";
-    var demonsBodyHeight = Number(roleHeightslider.value * DemonLines)  + "px";
-    document.documentElement.style.setProperty("--scriptpanel-demon-height", demonsHeight);
-    document.documentElement.style.setProperty("--demon-height", demonsBodyHeight);
-
-    
-    document.documentElement.style.setProperty("--panel-marging-top", offSetPanel);
+async function loadHomebrew(roles) {
+  if (!Array.isArray(roles)) throw Error('Projekt obsahuje neplatný seznam Homebrew postav.');
+  const customRoles = new Map();
+  for (const role of roles) {
+    const id = validateHomebrew(role, customRoles);
+    await verifyProjectImage(role.image);
+    customRoles.set(id, { ...Object.fromEntries(homebrewFields.map(key => [key, role[key]])), image: role.image });
+  }
+  return customRoles;
 }
-
-function updateTownsfolkSlider() {
-    townsfolkOffset = TownsfolkOffsetSlider.value;
-
-    TownsfolkOffsetValueText.textContent = townsfolkOffset + "px";
+function resetHomebrewForm() {
+  editingHomebrewId = '';
+  field('homebrew-form').reset();
+  field('hb-id').readOnly = false;
+  field('hb-image').required = true;
+  field('homebrew-save').textContent = 'Přidat postavu';
+  field('homebrew-cancel').hidden = true;
 }
-
-function updateMinionSlider() {
-    MinionOffset = MinionOffsetSlider.value;
-    MinionOffsetValueText.textContent = MinionOffset + "px";
+function renderHomebrewList() {
+  const list = field('homebrew-list');
+  list.replaceChildren();
+  for (const [id, role] of homebrew) {
+    const item = el('li');
+    const edit = el('button', '', 'Upravit');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', 'Upravit postavu ' + role.name);
+    edit.addEventListener('click', () => {
+      editingHomebrewId = id;
+      for (const key of homebrewFields) field('hb-' + key).value = role[key];
+      field('hb-id').readOnly = true;
+      field('hb-image').value = '';
+      field('hb-image').required = false;
+      field('homebrew-save').textContent = 'Uložit změny';
+      field('homebrew-cancel').hidden = false;
+      field('hb-name').focus();
+    });
+    item.append(token(role), el('span', '', role.name + ' (' + role.id + ')'), edit);
+    list.append(item);
+  }
 }
-
-function updateDemonSlider() {
-    demonOffset = DemonOffsetSlider.value;
-    DemonOffsetValueText.textContent = demonOffset + "px";
+field('homebrew-cancel').addEventListener('click', resetHomebrewForm);
+field('homebrew-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = field('homebrew-save');
+  if (button.disabled || !catalog) return;
+  button.disabled = true;
+  try {
+    const editing = editingHomebrewId;
+    const role = Object.fromEntries(homebrewFields.map(key => [key, field('hb-' + key).value.trim()]));
+    const image = field('hb-image').files[0];
+    role.image = image ? await readImageData(image) : homebrew.get(editing)?.image;
+    const id = validateHomebrew(role, homebrew, editing);
+    await verifyProjectImage(role.image);
+    homebrew.set(id, role);
+    resetHomebrewForm();
+    renderHomebrewList();
+    generate();
+    field('homebrew-status').textContent = 'Postava ' + role.name + ' je připravená. Pro zachování změn ulož projekt.';
+  } catch (error) {
+    field('homebrew-status').textContent = error.message || 'Ikonu se nepodařilo načíst.';
+  } finally {
+    button.disabled = false;
+  }
+});
+function clearPrintPackage() {
+  document.body.classList.remove('printing-package');
+  field('print-pages').replaceChildren();
+  field('print-all').disabled = false;
 }
-
-roleHeightslider.addEventListener("input", updateHeight);
-TitleHeightSlider.addEventListener("input", updateTitleHeight);
-
-TownsfolkOffsetSlider.addEventListener("input", updateTownsfolkSlider);
-MinionOffsetSlider.addEventListener("input", updateMinionSlider);
-DemonOffsetSlider.addEventListener("input", updateDemonSlider);
-
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(target).classList.add('active');
-      });
+function preparePrintPages(copies) {
+  const sheets = document.createDocumentFragment();
+  const originalView = view;
+  const outputViews = ['script', 'first', 'other'];
+  const printBootleggerOnJinxPage = field('bootlegger-placement').value === 'jinx' && bootleggerRules(result).length;
+  if (printBootleggerOnJinxPage || !activeJinxes(result.picked).next().done) outputViews.push('jinx');
+  try {
+    for (const outputView of outputViews) {
+      view = outputView;
+      render();
+      const page = sheet.cloneNode(true);
+      for (const attribute of ['id', 'role', 'aria-labelledby']) page.removeAttribute(attribute);
+      const count = view === 'script' ? copies : 1;
+      for (let index = 0; index < count; index++) sheets.append(page.cloneNode(true));
+    }
+  } finally {
+    view = originalView;
+    render();
+  }
+  return sheets;
+}
+field('print-package').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!result || field('print-all').disabled) return;
+  const copies = field('script-copies').valueAsNumber;
+  field('print-all').disabled = true;
+  try {
+    const pages = field('print-pages');
+    pages.append(preparePrintPages(copies));
+    await document.fonts.ready;
+    await Promise.all([...pages.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+    for (const page of pages.children) fitAuxiliaryPage(page);
+    document.body.classList.add('printing-package');
+    window.print();
+  } catch {
+    clearPrintPackage();
+    status('Společný tisk se nepodařilo připravit.', true);
+  }
+});
+field('print').addEventListener('click', () => { if (result) window.print(); });
+field('png').addEventListener('click', async () => {
+  if (!result) return;
+  field('png').disabled = true;
+  try {
+    await document.fonts.ready;
+    await Promise.all([...sheet.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+    fitAuxiliaryPage();
+    const { width, height } = sheet.getBoundingClientRect();
+    const canvas = el('canvas');
+    canvas.width = 2100;
+    canvas.height = 2970;
+    await window.html2canvas(sheet, {
+      canvas,
+      width,
+      height,
+      scale: canvas.width / width,
+      useCORS: true
     });
-
-    document.getElementById('openAllBtn').addEventListener('click', () => {
-      detailsPanels.forEach(panel => panel.open = true);
-      setStatus('Všechny sekce byly rozbaleny.');
-    });
-
-    document.getElementById('closeAllBtn').addEventListener('click', () => {
-      detailsPanels.forEach(panel => panel.open = false);
-      setStatus('Všechny sekce byly sbaleny.');
-    });
-
-
-
-    function normalizeHex(value) {
-      let v = value.trim().replace(/[^0-9a-fA-F#]/g, "");
-      if (!v.startsWith("#")) v = `#${v}`;
-      if (/^#[0-9a-fA-F]{3}$/.test(v)) {
-        v = `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
-      }
-      return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toUpperCase() : null;
-    }
-
-    function hexToRgb(hex) {
-      const clean = hex.replace("#", "");
-      const value = parseInt(clean, 16);
-      return {
-        r: (value >> 16) & 255,
-        g: (value >> 8) & 255,
-        b: value & 255
-      };
-    }
-
-    function drawOriginal() {
-      canvas.width = img.naturalWidth;
-      //canvas.width = 1024;
-      canvas.height = img.naturalHeight;
-      //canvas.height = 1443;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0);
-      originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      statusText.textContent = `Obrázek načten · ${img.naturalWidth} × ${img.naturalHeight}px`;
-    }
-
-    function updateActiveSwatch(hexColor) {
-      const buttons = palette.querySelectorAll('.swatch');
-      buttons.forEach((button) => {
-        button.classList.toggle('active', button.dataset.color === hexColor);
-      });
-    }
-
-    function updateActiveSwatchBackground(hexColor) {
-      const buttons = backgrounds.querySelectorAll('.swatch-background');
-      buttons.forEach((button) => {
-        button.classList.toggle('active', button.dataset.color === hexColor);
-      });
-    }
-
-    function recolorLeftStrip(hexColor) {
-      if (!originalImageData) return;
-
-      const imageData = new ImageData(
-        new Uint8ClampedArray(originalImageData.data),
-        originalImageData.width,
-        originalImageData.height
-      );
-
-      const data = imageData.data;
-      const { r: nr, g: ng, b: nb } = hexToRgb(hexColor);
-      const stripWidth = Math.min(Number(stripWidthRange.value), canvas.width);
-
-      for (let y = 0; y < canvas.height; y++) {
-        for (let x = 0; x < stripWidth; x++) {
-          const i = (y * canvas.width + x) * 4;
-
-          const or = data[i];
-          const og = data[i + 1];
-          const ob = data[i + 2];
-          const oa = data[i + 3];
-
-          const brightness = (or + og + ob) / 3 / 255;
-          const contrastBoost = 0.18;
-          const adjusted = Math.min(1, Math.max(0, brightness + contrastBoost * (brightness - 0.5)));
-
-          data[i] = Math.round(nr * adjusted);
-          data[i + 1] = Math.round(ng * adjusted);
-          data[i + 2] = Math.round(nb * adjusted);
-          data[i + 3] = oa;
-        }
-      }
-
-      ctx.putImageData(imageData, 0, 0);
-      activeColor = hexColor;
-      colorPicker.value = hexColor;
-      hexInput.value = hexColor;
-      updateActiveSwatch(hexColor);
-    }
-
-    function resetImage() {
-      if (!originalImageData) return;
-      ctx.putImageData(originalImageData, 0, 0);
-      updateActiveSwatch("");
-      statusText.textContent = `Originál obnoven · ${img.naturalWidth} × ${img.naturalHeight}px`;
-    }
-
-    function createPalette() {
-      palette.replaceChildren();
-      presetColors.forEach((color) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "swatch";
-        btn.dataset.color = color;
-        btn.style.background = color;
-        btn.title = color;
-        btn.setAttribute("aria-label", `Použít barvu ${color}`);
-        btn.addEventListener("click", () => recolorLeftStrip(color));
-        palette.appendChild(btn);
-      });
-      updateActiveSwatch(activeColor);
-    }
-
-    function createPaletteBackgrounds() {
-      backgrounds.replaceChildren();
-      presetBackgrounds.forEach((backround) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "swatch-background";
-        btn.style.background = backround;
-        btn.addEventListener("click", () => changeBackground(activeColor, backround));
-        const imageBackDiv = document.createElement("div");
-        const imageBack = document.createElement("img");
-        imageBack.className = "background-preview";
-          
-        imageBackDiv.className = "background-preview";
-        imageBack.src = backround;
-        imageBackDiv.appendChild(imageBack);
-        btn.appendChild(imageBackDiv);
-        backgrounds.appendChild(btn);
-      });
-      updateActiveSwatchBackground(activeColor);
-    }
-
-    function changeBackground(color, background) {
-        imgBackground.src = background;
-        recolorLeftStrip(color);
-    }
-
-    function applyHexInput() {
-      const normalized = normalizeHex(hexInput.value);
-      if (!normalized) {
-        hexInput.value = activeColor;
-        return;
-      }
-      recolorLeftStrip(normalized);
-    }
-
-    colorPicker.addEventListener("input", (e) => {
-      const color = normalizeHex(e.target.value);
-      if (color) recolorLeftStrip(color);
-    });
-
-    hexInput.addEventListener("change", applyHexInput);
-    hexInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") applyHexInput();
-    });
-
-    stripWidthRange.addEventListener("input", () => {
-      stripWidthValue.textContent = `${stripWidthRange.value} px`;
-      recolorLeftStrip(activeColor);
-    });
-
-    /*resetBtn.addEventListener("click", resetImage);
-
-    downloadBtn.addEventListener("click", () => {
-      const link = document.createElement("a");
-      const safeColor = activeColor.replace("#", "").toLowerCase();
-      link.href = canvas.toDataURL("image/png");
-      link.download = `pozadi-pruh-${safeColor}.png`;
-      link.click();
-    });*/
-
-    img.addEventListener("load", () => {
-      drawOriginal();
-      createPalette();
-      createPaletteBackgrounds();
-      recolorLeftStrip(activeColor);
-    });
-
-    img.addEventListener("error", () => {
-      statusText.textContent = "Nepodařilo se načíst obrázek. Zkontroluj cestu v src atributu.";
-    });
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    if (!blob) throw Error();
+    const url = URL.createObjectURL(blob);
+    const link = el('a');
+    link.href = url;
+    link.download = (field('title').value.trim() || 'script') + '-' + view + '.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch {
+    status('PNG se nepodařilo vytvořit. Zkus Tisk / PDF.', true);
+  } finally {
+    field('png').disabled = false;
+  }
+});
+render();
+try {
+  const response = await fetch('catalog.json');
+  if (!response.ok) throw Error();
+  catalog = await response.json();
+  if (field('source').value.trim()) generate();
+} catch {
+  status('Katalog postav se nepodařilo načíst. Obnov stránku.', true);
+}

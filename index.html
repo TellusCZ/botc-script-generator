@@ -1,764 +1,106 @@
 <!doctype html>
-
-<html>
-
+<html lang="cs">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv=“X-UA-Compatible” content=“ie=edge”>
-    <link rel="shortcut icon" type="image/png" href="grimoire.png">
-    <link rel="stylesheet" type="text/css" href="styles.css">
-
-    <title>Generátor scriptu</title>
-
-    <!-- Load external CSS styles -->
-    <style>
-        @font-face {
-            font-family: "LHF Unlovable v2";
-            src: url('LHFUnlovableBotc.ttf');
-        }
-
-        @import url(https://db.onlinewebfonts.com/c/46887ce1dc738fc2de8f66db681c14ee?family=LHF+Unlovable);
-
-        @font-face {
-            font-family: "LHF Unlovable";
-            src: url("https://db.onlinewebfonts.com/t/46887ce1dc738fc2de8f66db681c14ee.eot");
-            src: url("https://db.onlinewebfonts.com/t/46887ce1dc738fc2de8f66db681c14ee.eot?#iefix")format("embedded-opentype"),
-                url("https://db.onlinewebfonts.com/t/46887ce1dc738fc2de8f66db681c14ee.woff2")format("woff2"),
-                url("https://db.onlinewebfonts.com/t/46887ce1dc738fc2de8f66db681c14ee.woff")format("woff"),
-                url("https://db.onlinewebfonts.com/t/46887ce1dc738fc2de8f66db681c14ee.ttf")format("truetype"),
-                url("https://db.onlinewebfonts.com/t/46887ce1dc738fc2de8f66db681c14ee.svg#LHF Unlovable")format("svg");
-        }
-
-
-        h1 {
-            text-align: center;
-            font-family: "Source Sans Pro", sans-serif;
-            font-weight: normal;
-        }
-
-        body {
-            padding: 20px;
-            font-family: sans-serif;
-            background-color: #f9f9f9;
-        }
-
-        label {
-            font-weight: bold;
-            display: block;
-            margin-top: 20px;
-        }
-
-        textarea {
-            width: 100%;
-            height: 200px;
-            padding: 10px;
-            font-family: monospace;
-            font-size: 14px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            box-sizing: border-box;
-            resize: vertical;
-        }
-
-        button {
-            padding: 10px 20px;
-            font-size: 16px;
-            border: none;
-            background-color: #007acc;
-            color: white;
-            border-radius: 5px;
-            cursor: pointer;
-            transition: 1s;
-        }
-
-        button:hover {
-            background-color: #ff4d4d;
-        }
-
-        input[type="file"]::file-selector-button {
-            border: 2px solid #6c5ce7;
-            border-radius: 5px;
-            color: white;
-            margin-top: 20px;
-            padding: 10px 20px;
-            font-size: 16px;
-            background-color: #007acc;
-            transition: 1s;
-        }
-
-        input[type="file"]::file-selector-button:hover {
-            background-color: #ff4d4d;
-            border: 2px solid #00cec9;
-        }
-
-        .role {
-            display: flex;
-            width: 420px;
-            height: var(--role-height);
-            margin-left: 10px;
-        }
-
-        .roledescription {
-            margin-left: 5px;
-            margin-top: 0;
-            width: 350px;
-            font-weight: bold;
-            font-size: 16px;
-        }
-
-        .creadit {
-            font-size: 10;
-        }
-
-        .roleikon {
-            height: 71px;
-            width: 71px;
-        }
-
-        .roledetail {
-            color: black;
-            font-weight: normal;
-            font-size: 14px;
-        }
-
-        .script {
-            width: 1024px;
-            height: 1443px;
-            background-image: url('botc/backgroundv7.png');
-            background-repeat: no-repeat;
-            background-size: 100% 100%;
-            display: flex;
-        }
-
-        .scriptpanel {
-            width: 124px;
-            height: 1443px;
-        }
-
-        .scriptpanel-townsfolk {
-            width: 124px;
-            height: var(--scriptpanel-townsfolk-height);
-            margin-top: var(--panel-marging-top);
-            font-size: 40px;
-            text-align: center;
-            font-family: "LHF Unlovable v2";
-            display: flex;
-            justify-content: center; /* horizontálně */
-            align-items: center;     /* vertikálně */
-            color: #ccb0a2;
-        }
-
-        .scriptpanel-outsider {
-            width: 124px;
-            height: var(--scriptpanel-outsider-height);
-            font-size: 40px;
-            text-align: center;
-            font-family: "LHF Unlovable v2";
-            display: flex;
-            justify-content: center; /* horizontálně */
-            align-items: center;     /* vertikálně */
-            color: #ccb0a2;
-        }
-
-        .scriptpanel-minion {
-            width: 124px;
-            height: var(--scriptpanel-minion-height);
-            font-size: 40px;
-            text-align: center;
-            font-family: "LHF Unlovable v2";
-            display: flex;
-            justify-content: center; /* horizontálně */
-            align-items: center;     /* vertikálně */
-            color: #ccb0a2;
-        }
-        
-        .scriptpanel-demon {
-            width: 124px;
-            height: var(--scriptpanel-demon-height);
-            font-size: 40px;
-            text-align: center;
-            font-family: "LHF Unlovable v2";
-            display: flex;
-            justify-content: center; /* horizontálně */
-            align-items: center;     /* vertikálně */
-            color: #ccb0a2;
-        }
-
-        .scriptpanel-text {
-            transform: rotate(270deg);
-        }
-
-        .scriptbody {
-            width: 900px;
-            height: 1443px;
-        }
-
-        .OtherNightOrderImage {
-            width: 1024px;
-        }
-
-        .FirstNightOrderImage {
-            width: 1024px;
-        }
-
-        .message {
-            width: auto;
-            height: auto;
-        }
-
-        .jinxImage {
-            width: auto;
-            height: auto;
-        }
-
-        .nightorder {
-            height: 1443px;
-            width: 1024px;
-            background-image: url('botc/nightorderv2.png');
-            background-repeat: no-repeat;
-            background-size: 100% 100%;
-        }
-
-        .jinxlist {
-            height: 1443px;
-            width: 1024px;
-            background-image: url('botc/backgroundv-jinxv2.png');
-            background-repeat: no-repeat;
-            background-size: 100% 100%;
-        }
-
-        .jinxcolumns {
-            display: flex;
-            margin-left: 50px;
-        }
-
-        .nightordercolumns {
-            display: flex;
-        }
-
-        .nightorderlist {
-            width: 924px;
-        }
-
-        .nightorderpanel {
-            width: 100px;
-            font-family: "LHF Unlovable v2";
-            text-align: center;
-            font-size: 70px;
-            padding-top: 20px;
-            margin-left: 4px;
-            color: #ccb0a2;
-            height: 74px;
-        }
-
-        .nightikon {
-            height: 60px;
-            width: 60px;
-        }
-
-        .tmpikon {
-            height: 40px;
-            width: 40px;
-            padding-right: 10px;
-        }
-
-        .arrowimg {
-            height: 9px;
-            width: 30px;
-            padding-right: 5px;
-            padding-left: 5px;
-            margin-bottom: 20px;
-        }
-
-        .nightdetail {
-            color: black;
-            font-weight: normal;
-            font-size: 14px;
-        }
-
-
-        .orderrole {
-            display: flex;
-            margin-left: 20px;
-        }
-
-        .nightroledescription {
-            margin-left: 5px;
-            margin-top: 0;
-            width: 850px;
-            font-weight: bold;
-            font-size: 16px;
-        }
-
-        .scriptlogo {
-            padding-right: 30px;
-            padding-left: 30px;
-            height: var(--scriptname-font-size);
-        }
-
-        .scriptname {
-            font-family: "LHF Unlovable v2";
-            font-size: var(--scriptname-font-size);
-            display: flex;
-            padding-top: 15px;
-            padding-bottom: -15px;
-            color: #ccb0a2;
-            width: 900px;
-            height: var(--scriptname-height);
-            align-content: center;
-            text-align: center;
-            justify-content: center; /* horizontální centrování */
-        }
-
-        .scriptgenerator {
-            font-family: "LHF Unlovable v2";
-            font-size: 120;
-            text-align: center;
-            color: #ccb0a2;
-        }
-
-        .scriptnametext {
-            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
-        }
-
-        .smallorderlist {
-            text-align: center;
-            width:900px;
-            margin-left: 60px;
-        }
-
-        .scriptauthor {
-            font-family: "Arial";
-            text-align: center;
-            margin-left: 8px;
-            color: #ccb0a2;
-            height: 15px;
-            font-size: 16px;
-            align-content: flex-end;
-            height: var(--scriptname-height);
-        }
-
-
-        .townsfolk {
-            display: flex;
-        }
-
-        .townsfolkblock {
-            height: var(--townsfolk-height);
-            margin-top: 20px;
-            margin-bottom: 20px;
-        }
-
-        .outsider {
-            display: flex;
-            height: var(--outsider-height);
-            margin-top: 20px;
-            margin-bottom: 20px;
-        }
-
-        .minion {
-            display: flex;
-            height: var(--minion-height);
-            margin-top: 20px;
-            margin-bottom: 20px;
-        }
-
-        .demon {
-            display: flex;
-            height: var(--demon-height);
-            margin-top: 20px;
-        }
-
-        .separator {
-            height: 50px;
-            width: 900px;
-            margin-bottom: -15px;
-            margin-top: -5px;
-        }
-    </style>
-    <script src="/botc-script-generator/scripts.js" defer></script>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Generátor scriptů a nočního pořadí pro Krvavá hodina odbila.">
+<title>Krvavá hodina odbila · Generátor scriptů</title>
+<link rel="icon" href="grimoire.webp">
+<link rel="stylesheet" href="styles.css">
+<script defer src="html2canvas.min.js"></script>
+<script type="module" src="scripts.js"></script>
 </head>
-
-<body onload="testSetup()" />
-
-<h1 class='scriptgenerator' style=' font-size: "70px;" + "'>Generátor scriptu</h1>
-<p id="demo"></p>
-<main class="app">
-    <section class="hero">
-      <div class="hero-top">
-        <div>
-          <div class="eyebrow">Generátor českých scriptů pro Krvavá hodina odbila</div>
-            <label for="scriptJson">1) Stáhni si script</label>
-            <ul>
-                <li><a href="https://script.bloodontheclocktower.com/" target="_blank">script.bloodontheclocktower.com</a> - nadefinuj si vlastní script a stáhni json </li>
-                <li><a href="https://botc-scripts.azurewebsites.net/" target="_blank">botc-scripts.azurewebsites.net</a> - uživatelsky definované scripty</li>
-                <li><a href="https://www.pngwing.com/" target="_blank">https://www.pngwing.com/</a> - Stáhní si vlastní logo ke scriptu - dobrá stránka na png obrázky </li>
-                <li>Položka "id":"_meta" automaticky vyplní název scriptu a autora</li>
-            </ul>
-            <!--<label for="fileInput">Vyber logo</label>
-            <input type="file" id="fileInput" accept="image/*" disply>
-            Náhled loga:
-            <img id="scriptlogo" alt="Logo" height="80" width="80">--> 
-          </div>
-        <div class="crest" aria-hidden="true">🕯</div>
-      </div>
-      <div class="ornament-line">❦ ✦ ❦</div>
-      <div class="top-tools">
-        <button class="ghost-btn" id="openAllBtn" type="button">Rozbalit vše</button>
-        <button class="ghost-btn" id="closeAllBtn" type="button">Sbalit vše</button>
-        <button class="ghost-btn" id="clearOutputsBtn" type="button">Vymazat výstupy</button>
-      </div>
-      <!--<div class="status" id="statusLine">Připraveno k práci.</div>-->
-    </section>
-
-    <details class="panel" open id="inputPanel">
-      <summary>
-        <div class="summary-main">
-          <div class="summary-badge">✒</div>
-          <div class="summary-title">Vstupní JSON a kontrola scriptu</div>
-        </div>
-        <div class="summary-hint"></div>
-      </summary>
-      <div class="panel-body">
-        <div class="grid grid-2">
-          <div class="field">
-            <label for="sourceText">Sem vlož stažený script</label>
-<textarea id="scriptJson" placeholder='Takto vypadá např. Trouble Brewing: [{"id":"_meta","author":"Pandemonium Institute","name":"Trouble Brewing"}{"id":"washerwoman"},{"id":"librarian"},{"id":"investigator"},{"id":"chef"},{"id":"empath"},{"id":"fortune_teller"},{"id":"undertaker"},{"id":"monk"},{"id":"ravenkeeper"},{"id":"virgin"},{"id":"slayer"},{"id":"soldier"},{"id":"mayor"},{"id":"butler"},{"id":"drunk"},{"id":"recluse"},{"id":"saint"},{"id":"poisoner"},{"id":"spy"},{"id":"scarlet_woman"},{"id":"baron"},{"id":"imp"}]'></textarea>            <!--<div class="footer-note">Tip: můžeš sem vložit i pracovní poznámky pro Storytellera nebo nevyvážené kombinace, které chceš ohlídat.</div>-->
-            <!--<label for="fileInput">Vyber logo</label>
-            <input type="file" id="fileInput" accept="image/*" disply>
-            Náhled loga:
-            <img id="scriptlogo" alt="Logo" height="200">-->
-            <div class="grid grid-2">
-            <div class="field">
-            <label>Vyber logo:</label>
-            <div class="file-upload">
-                  <input type="file" id="fileInput" />
-                  <label for="fileInput" class="victorian-file-btn">
-                    Vyber logo
-                  </label>
-                  <div class="file-name" id="fileName">
-                    Nebyl vybrán žádný soubor
-                  </div>
-            </div>
-            </div>
-                <div class="field">
-                    <label for="scriptlogo">Náhled Loga:</label>
-                    <div>
-                      <img id="scriptlogo" alt="Logo" height="180">
-                    </div>
-                </div>
-            </div>
-          </div>
-
-            
-
-          <div class="grid">
-            <div class="subtle-box">
-              <div class="field">
-                <label for="scriptName">Název scriptu</label>
-                <input id="scriptname" type="text" placeholder="Např. Půlnoční salon" />
-                <label for="scriptAutor">Autor scriptu</label>
-                <input id="scriptauthor" type="text" />
-              </div>
-            </div>
-
-            <div class="tabs-card">
-              <div class="tabs" role="tablist" aria-label="Kontrola Scriptu">
-                <button class="tab-btn active" type="button" data-tab="infoTab">Info ke scriptu</button>
-                <button class="tab-btn" type="button" data-tab="warningTab">Varování</button>
-                <button class="tab-btn" type="button" data-tab="errorTab">Možné chyby</button>
-              </div>
-
-              <div class="tab-panel active" id="infoTab">
-                <div class="preview-paper">
-                    <ul id="returnListInfo"></ul>
-                </div>
-            </div>
-                <div class="tab-panel" id="warningTab">
-                <div class="preview-paper">
-                    <ul id="returnListWarning"></ul>
-                </div>
-              </div>
-              <div class="tab-panel" id="errorTab">
-                <div class="preview-paper">
-                    <ul id="returnListError"></ul>
-                </div>
-              </div>
-          </div>
-        </div>
-      </div>
-    </details>
- 
-
-<button onclick="loadRoles()" hidden>Načíst defaultní anglické role</button>
-<button onclick="loadRolesCZ()" hidden>Načíst defaultní české role</button>
-<textarea id="rolesJson" placeholder="Sem vlož Roles JSON..." hidden></textarea>
-
-<button onclick="TranslateScript()" hidden>Přeložit Script</button>
-<textarea hidden id="translatedScriptJson" placeholder="Výstup TranslateScript..." readonly></textarea>
-
-<label for="translatedScriptCZ" hidden>Přeložený script</label>
-<textarea id="translatedScriptCZ" placeholder="Výstup pro www.bloodstar.xyz a pocketgrimoire.co.uk..." readonly hidden></textarea>
-<textarea id="nightOrderSheet" hidden></textarea>
-<textarea id="nightOrderTmp" hidden></textarea>
-<button hidden onclick="saveJsonFromElement('translatedScriptCZ', 'translated-script-cz.json')" hidden>Uložit JSON (CZ)</button>
-
-<!-- Load external JavaScript -->
-<!--<script src="scripts.js"></script>-->
-   <details class="panel" id="settingsPanel">
-      <summary>
-        <div class="summary-main">
-          <div class="summary-badge">⚙</div>
-          <div class="summary-title">Nastavení velikostí a vzhledu</div>
-        </div>
-        <div class="summary-hint"></div>
-      </summary>
-      <div class="panel-body">
-        <div class="grid grid-2">
-          <div class="size-card">
-            <div class="size-head">
-              <div class="size-name">Velikost názvu scriptu</div>
-              <div class="size-px"><span id="TitleHeightValue">70</span> px</div>
-            </div>
-            <div class="size-row">
-              <input type="range" id="TitleHeightSlider" min="40" max="100" value="70">
-            </div>
-          </div>
-
-          <div class="size-card">
-            <div class="size-head">
-              <div class="size-name">Velikost jedné role</div>
-              <div class="size-px"><span id="RoleHeightValue">75</span> px</div>
-            </div>
-            <div class="size-row">
-              <input type="range" id="RoleHeightSlider" min="50" max="80" value="75" />
-            </div>
-          </div>
-
-          <div class="size-card">
-            <div class="size-head">
-              <div class="size-name">Posunutí oddělovače mezi měštany a podivíny</div>
-              <div class="size-px"><span id="TownsfolkOffsetValue">0</span> px</div>
-            </div>
-            <div class="size-row">
-              <input type="range" id="TownsfolkOffsetSlider" min="-40" max="40" value="0" />
-            </div>
-          </div>
-
-          <div class="size-card">
-            <div class="size-head">
-              <div class="size-name">Posunutí oddělovače mezi podivíny a přisluhovači</div>
-              <div class="size-px"><span id="MinionOffsetValue">0</span> px</div>
-            </div>
-            <div class="size-row">
-              <input type="range" id="MinionOffsetSlider" min="-40" max="40" value="0" />
-            </div>
-          </div>
-
-          <div class="size-card">
-            <div class="size-head">
-              <div class="size-name">Posunutí oddělovače mezi přisluhovači a démony</div>
-              <div class="size-px"><span id="DemonOffsetValue">0</span> px</div>
-            </div>
-            <div class="size-row">
-              <input type="range" id="DemonOffsetSlider" min="-40" max="40" value="0" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </details>
-
-    <details class="panel" id="settingsPanel">
-      <summary>
-        <div class="summary-main">
-          <div class="summary-badge">⚙</div>
-          <div class="summary-title">Úprava pozadí</div>
-        </div>
-        <div class="summary-hint"></div>
-      </summary>
-      <div class="panel-body">
-        <div class="grid grid-2">
-          <div class="field">
-             <h1>Přebarvení levého pruhu pozadí</h1>
-              <p class="lead">
-                Vyber barvu z palety nebo zadej vlastní HEX kód.
-              </p>
-        
-              <div class="section">
-                <h2>Rychlá paleta</h2>
-                <div class="palette" id="palette"></div>
-              </div>
-        
-              <div class="section">
-                <h2>Vlastní barva</h2>
-                <div class="row">
-                  <div class="row-inline">
-                    <input type="color" id="colorPicker" value="#4b5da7" aria-label="Výběr barvy" />
-                    <input class="text-input" type="text" id="hexInput" value="#4B5DA7" maxlength="7" placeholder="#4B5DA7" />
-                  </div>
-                </div>
-              </div>
-        
-              <div class="section">
-                <h2>Šířka přebarvené oblasti</h2>
-                <div class="range-wrap">
-                  <input type="range" id="stripWidthRange" min="0" max="500" value="268" step="1" />
-                  <div class="range-labels">
-                    <span>0 px</span>
-                    <strong id="stripWidthValue">268 px</strong>
-                    <span>500 px</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="section">
-                <h2>Výběr pozadí</h2>
-                <div class="palette-backgrounds" id="backgrounds"></div>
-              </div>
-
-              <label>Vyber vlastní pozadí:</label>
-                <div class="file-upload">
-                      <input type="file" id="backroundInput" />
-                      <label for="backroundInput" class="victorian-file-btn">
-                        Vyber soubor
-                      </label>
-                      <div class="background-name" id="backgroundName">
-                        Nebyl vybrán žádný soubor
-                      </div>
-                </div>
-                <button class="victorian-btn" onclick="resetBackground()">Obnovit výchozí</button>
-          </div>
-          <div class="grid">
-              <main class="preview card">
-              <div class="preview-top">
-                <h2>Náhled</h2>
-                <div class="status" id="statusText">Načítám obrázek…</div>
-              </div>
-        
-              <img
-                id="sourceImg"
-                class="hidden-img"
-                src="botc/backgroundv7.png"
-                alt="Pozadí"
-                crossorigin="anonymous"
-                width="1024"
-                height"1443"
-                hidden
-              />
-        
-              <div class="canvas-wrap">
-                <canvas id="canvas" style="width: 1024px; height: 1443px;"></canvas>
-              </div>
-            </main>
-          </div>
-        </div>
-      </div>
-    </details>
-    
-<!--<label for="scriptJson">3) Doladění výsledného scriptu:</label>
-
-<label for="TitleHeightSlider">Velikost nadpisu: </label>
-<input type="range" id="TitleHeightSlider" min="40" max="100" value="70">
-<span id="TitleHeightValue">70px</span>
-<label for="RoleHeightSlider">Výška jedné role: </label>
-<input type="range" id="RoleHeightSlider" min="50" max="80" value="75">
-<span id="RoleHeightValue">75px</span>
-
-<label for="TownsfolkOffsetSlider">Podivíní oddělovač offset: </label>
-<input type="range" id="TownsfolkOffsetSlider" min="-40" max="40" value="0">
-<span id="TownsfolkOffsetValue">0px</span>
-
-<label for="MinionOffsetSlider">Přisluhovači oddělovač offset: </label>
-<input type="range" id="MinionOffsetSlider" min="-40" max="40" value="0">
-<span id="MinionOffsetValue">0px</span>
-<label for="DemonOffsetSlider">Démoni oddělovač offset: </label>
-<input type="range" id="DemonOffsetSlider" min="-40" max="40" value="0">
-<span id="DemonOffsetValue">0px</span>-->
-<ul id="returnList"></ul>
-<table id="jinxTable" border="1" style="margin-top:10px;">
-</table>
-<p>
-    <button class="victorian-btn" onclick="generateScript()">Vygeneruj script</button>
-    <button class="victorian-btn" onclick="generateNightOrder()">Vygeneruj night order</button>
-<!--<div class="message" id="captureScript"></div>
-<button id="saveScriptPng">Uložit Script jako PNG</button>-->
-</p>
-<details class="panel" open id="resultsPanel">
-      <summary>
-        <div class="summary-main">
-          <div class="summary-badge">☙</div>
-          <div class="summary-title">Výsledné části</div>
-        </div>
-        <div class="summary-hint"></div>
-      </summary>
-      <div class="panel-body">
-        <div class="results-grid">
-          <section class="result-panel">
-            <div class="result-header">
-              <div>Výsledný script</div>
-              <div class="result-tag">script</div>
-            </div>
-            <div class="message" id="captureScript"></div>
-            <button class="victorian-btn" id="saveScriptPng">Uložit Script jako PNG</button>
-          </section>
-
-          <section class="result-panel">
-            <div class="result-header">
-              <div>Jinxy</div>
-              <div class="result-tag">jinxy</div>
-            </div>
-            <div class="jinxImage" id="captureJinxImage"></div>
-            <button class="victorian-btn" id="saveJinxPng">Uložit Jinxy jako PNG</button>
-          </section>
-
-          <section class="result-panel">
-            <div class="result-header">
-              <div>Noční pořadí – první noc</div>
-              <div class="result-tag">night one</div>
-            </div>
-            <!--<div class="result-content" id="firstNightOutput">Zde se zobrazí pořadí pro první noc.</div>-->
-            <div class="FirstNightOrderImage" id="captureThisFirstNight"></div>
-            <button class="victorian-btn" id="saveFirstPng">Uložit První noc jako PNG</button>
-          </section>
-
-          <section class="result-panel">
-            <div class="result-header">
-              <div>Noční pořadí – další noci</div>
-              <div class="result-tag">later nights</div>
-            </div>
-            <div class="OtherNightOrderImage" id="captureThisOtherNight"></div>
-             <button class="victorian-btn" id="saveOtherPng">Uložit Další noc jako PNG</button>
-          </section>
-        </div>
-      </div>
-    </details>
-<!--<div class="jinxImage" id="captureJinxImage"></div>
-<button id="saveJinxPng">Uložit Jinxy jako PNG</button>
-<p>
-    <button onclick="generateNightOrder()">Vygeneruj night order</button>
-<div class="FirstNightOrderImage" id="captureThisFirstNight"></div>
-<button id="saveFirstPng">Uložit První noc jako PNG</button>
-
-<div class="OtherNightOrderImage" id="captureThisOtherNight"></div>
-
-<button id="saveOtherPng">Uložit Další noc jako PNG</button>
-</p>-->
-<div class='creadit'>Fonts used from <a href="https://www.onlinewebfonts.com/fonts">fonts</a> is licensed by CC BY 4.0</div>
-
-<div id="container"></div>
-
-<div id="img-out"></div>
+<body>
+<header class="top"><div class="top-inner"><a class="brand" href="./"><img src="grimoire.webp" alt=""><span>Krvavá hodina odbila</span></a><nav class="top-links" aria-label="Odkazy ke scriptům"><a href="https://script.bloodontheclocktower.com/" target="_blank" rel="noopener">Oficiální editor scriptů ↗</a><a href="https://www.botcscripts.com/" target="_blank" rel="noopener">Kolekce komunitních skriptů ↗</a><a href="https://bloodontheclocktower.com/" target="_blank" rel="noopener">Oficiální stránky hry ↗</a></nav></div></header>
+<main>
+<header class="hero"><div class="hero-inner"><h1>Generátor scriptů</h1><p>Z JSONu vytvoř přehled postav, jinxy a pořadí pro první i další noci.</p></div><img class="hero-logo" src="grimoire.webp" alt="Znak hry Krvavá hodina odbila" width="256" height="256"></header>
+<div class="workspace">
+<aside class="editor card" aria-label="Nastavení scriptu">
+<div class="editor-tabs" role="tablist" aria-label="Editor">
+<button id="edit-script-tab" type="button" role="tab" aria-controls="edit-script" aria-selected="true">Vstupní script</button>
+<button id="edit-homebrew-tab" type="button" role="tab" aria-controls="edit-homebrew" aria-selected="false" tabindex="-1">Homebrew</button>
+</div>
+<div id="edit-script" role="tabpanel" aria-labelledby="edit-script-tab">
+<h2>Vstupní script</h2>
+<div class="input-actions"><label class="button" for="upload">Nahrát JSON</label><input id="upload" type="file" accept=".json,application/json"><button id="sample" type="button">Načíst ukázku</button></div>
+<div class="input-actions">
+<button id="save-project" type="button">Uložit projekt</button>
+<label class="button" for="load-project">Načíst projekt</label>
+<input id="load-project" type="file" accept=".json,application/json">
+</div>
+<label for="source">JSON postav</label>
+<textarea id="source" spellcheck="false" placeholder="Vlož JSON postav"></textarea>
+<div class="fields"><label for="title">Název scriptu</label><input id="title" placeholder="Název z JSONu"><label for="author">Autor</label><input id="author" placeholder="Autor z JSONu"></div>
+<details><summary>Vzhled výstupu</summary><div class="fields"><label for="accent">Barva nadpisu</label><input id="accent" type="color" value="#743732"><label for="stripColor">Barva levého pruhu scriptu</label><input id="stripColor" type="color" value="#743732">
+<label for="strip-style">Typ levého pruhu</label><select id="strip-style"><option value="smooth">Hladký okraj</option><option value="torn">Natržený okraj</option></select>
+<label for="size">Velikost textu</label><output class="range-value" id="size-value" for="size">13 px</output><input id="size" type="range" min="12" max="19" value="13"><label for="icon-size">Velikost ikon postav</label><output class="range-value" id="icon-size-value" for="icon-size">40 px</output><input id="icon-size" type="range" min="16" max="64" value="40">
+<div id="jinx-size-control" hidden><label for="jinx-size">Velikost ikon jinxů</label><output class="range-value" id="jinx-size-value" for="jinx-size">Podle textu</output><input id="jinx-size" type="range" min="0" max="40" value="0"></div>
+<label for="divider-before">Odsazení nad oddělovačem</label><output class="range-value" id="divider-before-value" for="divider-before">0 px</output><input id="divider-before" type="range" min="-20" max="40" value="0">
+<label for="divider-after">Odsazení pod oddělovačem</label><output class="range-value" id="divider-after-value" for="divider-after">0 px</output><input id="divider-after" type="range" min="-20" max="40" value="0">
+<div id="bootlegger-placement-control" hidden><label for="bootlegger-placement">Tisk pravidel Bootleggera</label>
+<select id="bootlegger-placement">
+<option value="script">Pod názvem scriptu</option>
+<option value="jinx">Na stránce s jinxy</option>
+<option value="none">Netisknout</option>
+</select></div>
+<label class="option-check"><input id="english-names" type="checkbox"> Zobrazit anglické názvy v závorce</label>
+<label for="logo">Vlastní logo</label><input id="logo" type="file" accept="image/*">
+<div id="logo-size-control" hidden><label for="logo-size">Velikost loga</label><output class="range-value" id="logo-size-value" for="logo-size">52 px</output><input id="logo-size" type="range" min="20" max="140" value="52"></div>
+<details id="paper-picker"><summary>Šablona pozadí <span id="paper-selection">Světlý pergamen</span></summary>
+<div class="paper-options" role="group" aria-label="Šablony pozadí">
+<label class="paper-option"><input type="radio" name="paper" value="light" checked><span class="paper-swatch" aria-hidden="true"></span><span>Světlý pergamen</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="village" data-image="art/paper-village.webp"><img src="art/paper-village.webp" alt="" width="42" height="58" loading="lazy"><span>Zamlžená gotická vesnice</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="goticka-vesnicka-seda" data-image="art/01-goticka-vesnicka-seda.webp"><img src="art/01-goticka-vesnicka-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Gotická vesnička</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="hodinova-vez-seda" data-image="art/02-hodinova-vez-seda.webp"><img src="art/02-hodinova-vez-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Hodinová věž</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="viktorianska-ulicka-seda" data-image="art/03-viktorianska-ulicka-seda.webp"><img src="art/03-viktorianska-ulicka-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Viktoriánská ulička</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="loutkove-divadlo-seda" data-image="art/04-loutkove-divadlo-seda.webp"><img src="art/04-loutkove-divadlo-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Loutkové divadlo</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="pole-v-mlze-seda" data-image="art/05-pole-v-mlze-seda.webp"><img src="art/05-pole-v-mlze-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Pole v mlze</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="hrbitov-u-kaple-seda" data-image="art/06-hrbitov-u-kaple-seda.webp"><img src="art/06-hrbitov-u-kaple-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Hřbitov u kaple</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="kamenny-most-seda" data-image="art/07-kamenny-most-seda.webp"><img src="art/07-kamenny-most-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Kamenný most</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="ozubena-kola-seda" data-image="art/08-ozubena-kola-seda.webp"><img src="art/08-ozubena-kola-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Ozubená kola</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="klasterni-zahrada-seda" data-image="art/09-klasterni-zahrada-seda.webp"><img src="art/09-klasterni-zahrada-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Klášterní zahrada</span></label>
+<label class="paper-option"><input type="radio" name="paper" value="viktoriansky-hostinec-seda" data-image="art/10-viktoriansky-hostinec-seda.webp"><img src="art/10-viktoriansky-hostinec-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Viktoriánský hostinec</span></label>
+</div>
+</details>
+<label for="background">Vlastní pozadí</label><input id="background" type="file" accept="image/*"><button id="reset" type="button">Obnovit výchozí vzhled</button></div></details>
+<button id="generate" class="primary" type="button">Vygenerovat výstupy</button>
+<p id="status" role="status" aria-live="polite"></p>
+<details id="checks" hidden><summary>Kontrola scriptu</summary><ul id="check-list"></ul></details>
+</div>
+<section id="edit-homebrew" role="tabpanel" aria-labelledby="edit-homebrew-tab" hidden>
+<h2>Homebrew postavy</h2>
+<p>Přidej ID vytvořené postavy do vstupního JSONu.</p>
+<form id="homebrew-form" class="fields">
+<label for="hb-id">ID postavy</label><input id="hb-id" required pattern="[a-zA-Z0-9_\-]+">
+<label for="hb-name">Název postavy</label><input id="hb-name" required>
+<label for="hb-nameEn">Anglický název postavy (volitelný)</label><input id="hb-nameEn">
+<label for="hb-image">Ikona</label><input id="hb-image" type="file" accept="image/*" required>
+<label for="hb-ability">Schopnost</label><textarea id="hb-ability" rows="3" required></textarea>
+<label for="hb-firstNightReminder">Pokyny pro první noc (volitelné)</label><textarea id="hb-firstNightReminder" rows="2"></textarea>
+<label for="hb-otherNightReminder">Pokyny pro další noci (volitelné)</label><textarea id="hb-otherNightReminder" rows="2"></textarea>
+<label for="hb-team">Příslušnost</label>
+<select id="hb-team" required><option value="" selected disabled>Vyber příslušnost</option><option value="townsfolk">Měšťan</option><option value="outsider">Podivín</option><option value="minion">Přisluhovač</option><option value="demon">Démon</option></select>
+<button id="homebrew-save" class="primary" type="submit">Přidat postavu</button>
+<button id="homebrew-cancel" type="button" hidden>Zrušit úpravu</button>
+</form>
+<p id="homebrew-status" role="status"></p>
+<ul id="homebrew-list"></ul>
+</section>
+</aside>
+<section class="results card" aria-label="Náhled výstupů">
+<div class="results-head"><h2>Náhled výstupů</h2><div class="downloads"><button id="print" type="button">Tisk / PDF</button><button id="png" type="button">Stáhnout PNG</button></div></div>
+<form id="print-package" class="print-package">
+<label for="script-copies">Počet kopií scriptu</label>
+<input id="script-copies" type="number" min="1" max="99" step="1" value="1" required>
+<button id="print-all" type="submit">Tisk / PDF všech výstupů</button>
+</form>
+<div class="tabs" role="tablist" aria-label="Typ výstupu"><button id="tab-script" role="tab" aria-controls="sheet" aria-selected="true" data-view="script">Script</button><button id="tab-first" role="tab" aria-controls="sheet" aria-selected="false" data-view="first" tabindex="-1">První noc</button><button id="tab-other" role="tab" aria-controls="sheet" aria-selected="false" data-view="other" tabindex="-1">Další noci</button><button id="tab-jinx" role="tab" aria-controls="sheet" aria-selected="false" data-view="jinx" tabindex="-1">Jinxy</button></div>
+<p id="script-overflow" role="status" hidden>Script se nevejde na stránku. Zmenši text nebo uprav rozložení.</p>
+<div class="stage"><article id="sheet" class="sheet" role="tabpanel" aria-labelledby="tab-script"></article></div>
+</section>
+</div>
+<footer>Herní data <a href="https://release.botc.app/resources/" target="_blank" rel="noopener">The Pandemonium Institute</a> · Česká data z původního generátoru</footer>
 </main>
+<div id="print-pages" aria-hidden="true"></div>
 </body>
-
-<!--<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>-->
-<script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.0/dist/html2canvas-pro.min.js"></script>
-
-<script language="JavaScript" type="text/javascript" src="https://code.jquery.com/jquery-1.12.4.min.js"></script>
-<!--<script language="JavaScript" type="text/javascript" src="/js/jquery-ui-personalized-1.5.2.packed.js"></script>
-<script language="JavaScript" type="text/javascript" src="/js/sprinkle.js"></script>-->
-
-
 </html>
