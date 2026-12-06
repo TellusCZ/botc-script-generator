@@ -195,7 +195,7 @@ footer{padding:22px 0;color:var(--muted);font-size:.83rem}
   position:absolute;
   bottom:0;
   left:calc(50% + var(--strip-width) / 2);
-  width:52%;
+  width:36%;
   height:auto;
   transform:translateX(-50%);
 }

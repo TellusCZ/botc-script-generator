@@ -317,8 +317,8 @@ function render() {
     const legend = el('img', 'script-night-legend');
     legend.src = 'art/except-first-night.webp';
     legend.alt = '*Kromě první noci';
-    legend.width = 820;
-    legend.height = 136;
+    legend.width = 2048;
+    legend.height = 391;
     sheet.append(legend);
     scriptSizeObserver.observe(legend);
   } else {
