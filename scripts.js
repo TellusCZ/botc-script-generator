@@ -64,7 +64,14 @@ function displayName(role) {
     ? role.name + ' (' + role.nameEn + ')'
     : role.name;
 }
-function entry(role, text, { name = displayName(role), partners = [] } = {}) {
+function emphasizeAbility(text) {
+  const pattern = /(\[[^\[\]]*\]|(?<![\p{L}\p{N}])(?:Jednou za hru|Začínáš s informací|Každou noc)(?![\p{L}\p{N}])(?:\*)?)/giu;
+  return String(text).split(pattern).map((part, index) =>
+    index % 2 ? el('b', '', part) : document.createTextNode(part)
+  );
+}
+
+function entry(role, text, { name = displayName(role), partners = [], highlightAbility = false } = {}) {
   const row = el('div', 'entry');
   const details = el('p');
   const good = ['townsfolk', 'outsider'].includes(role.team);
@@ -82,7 +89,9 @@ function entry(role, text, { name = displayName(role), partners = [] } = {}) {
     heading.classList.add('has-jinx');
     heading.replaceChildren(el('span', 'role-name', name), icons);
   }
-  details.append(heading, document.createTextNode(text ?? ''));
+  details.append(heading);
+  if (highlightAbility) details.append(...emphasizeAbility(text ?? ''));
+  else details.append(document.createTextNode(text ?? ''));
   row.append(token(role), details);
   return row;
 }
@@ -301,7 +310,7 @@ function render() {
       const midpoint = Math.ceil(characters.length / 2);
       for (const column of [characters.slice(0, midpoint), characters.slice(midpoint)]) {
         const list = el('div', 'role-column');
-        list.append(...column.map(role => entry(role, role.ability, { partners: partners.get(role.id) })));
+        list.append(...column.map(role => entry(role, role.ability, { partners: partners.get(role.id), highlightAbility: true })));
         roles.append(list);
       }
       const good = ['townsfolk', 'outsider'].includes(team);
