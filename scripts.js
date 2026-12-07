@@ -70,7 +70,6 @@ function emphasizeAbility(text) {
     index % 2 ? el('b', '', part) : document.createTextNode(part)
   );
 }
-
 function entry(role, text, { name = displayName(role), partners = [], highlightAbility = false } = {}) {
   const row = el('div', 'entry');
   const details = el('p');
@@ -165,8 +164,24 @@ function fitAuxiliaryPage(page = sheet) {
   content.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
 }
 const auxiliarySizeObserver = new ResizeObserver(() => fitAuxiliaryPage());
+const printMedia = window.matchMedia('print');
+
+function rememberPreviewSize() {
+  if (printMedia.matches) return;
+  const { width } = sheet.getBoundingClientRect();
+  if (!width) return;
+  const a4WidthInPixels = 210 * 96 / 25.4;
+  sheet.style.setProperty('--preview-sheet-width', width + 'px');
+  sheet.style.setProperty('--preview-sheet-vw', window.innerWidth / 100 + 'px');
+  sheet.style.setProperty('--preview-print-scale', a4WidthInPixels / width);
+  const narrowPreview = window.matchMedia('(max-width:560px)').matches;
+  sheet.style.setProperty('--preview-role-columns', narrowPreview ? '1fr' : 'repeat(2,minmax(0,1fr))');
+}
+new ResizeObserver(rememberPreviewSize).observe(sheet);
+window.addEventListener('resize', rememberPreviewSize);
 window.addEventListener('beforeprint', () => {
-  for (const page of field('print-pages').children) fitAuxiliaryPage(page);
+  rememberPreviewSize();
+  for (const page of field('print-pages').querySelectorAll('.sheet')) fitAuxiliaryPage(page);
   fitAuxiliaryPage();
 });
 window.addEventListener('afterprint', () => {
@@ -732,12 +747,15 @@ field('homebrew-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+let printScriptUrl;
 function clearPrintPackage() {
   document.body.classList.remove('printing-package');
   field('print-pages').replaceChildren();
+  if (printScriptUrl) URL.revokeObjectURL(printScriptUrl);
+  printScriptUrl = undefined;
   field('print-all').disabled = false;
 }
-function preparePrintPages(copies) {
+async function preparePrintPages(copies) {
   const sheets = document.createDocumentFragment();
   const originalView = view;
   const outputViews = ['script', 'first', 'other'];
@@ -747,10 +765,24 @@ function preparePrintPages(copies) {
     for (const outputView of outputViews) {
       view = outputView;
       render();
-      const page = sheet.cloneNode(true);
-      for (const attribute of ['id', 'role', 'aria-labelledby']) page.removeAttribute(attribute);
-      const count = view === 'script' ? copies : 1;
-      for (let index = 0; index < count; index++) sheets.append(page.cloneNode(true));
+      let page;
+      const isScript = outputView === 'script';
+      if (isScript) {
+        printScriptUrl = URL.createObjectURL(await renderPreviewPng());
+        page = el('img', 'print-script-image');
+        page.alt = viewNames.script;
+        page.src = printScriptUrl;
+        await page.decode();
+      } else {
+        page = sheet.cloneNode(true);
+        for (const attribute of ['id', 'role', 'aria-labelledby']) page.removeAttribute(attribute);
+      }
+      const count = isScript ? copies : 1;
+      for (let index = 0; index < count; index++) {
+        const printPage = el('div', 'print-page');
+        printPage.append(page.cloneNode(true));
+        sheets.append(printPage);
+      }
     }
   } finally {
     view = originalView;
@@ -765,10 +797,11 @@ field('print-package').addEventListener('submit', async event => {
   field('print-all').disabled = true;
   try {
     const pages = field('print-pages');
-    pages.append(preparePrintPages(copies));
+    rememberPreviewSize();
+    pages.append(await preparePrintPages(copies));
     await document.fonts.ready;
     await Promise.all([...pages.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
-    for (const page of pages.children) fitAuxiliaryPage(page);
+    for (const page of pages.querySelectorAll('.sheet')) fitAuxiliaryPage(page);
     document.body.classList.add('printing-package');
     window.print();
   } catch {
@@ -776,28 +809,37 @@ field('print-package').addEventListener('submit', async event => {
     status('Společný tisk se nepodařilo připravit.', true);
   }
 });
-field('print').addEventListener('click', () => { if (result) window.print(); });
+field('print').addEventListener('click', async () => {
+  if (!result) return;
+  await document.fonts.ready;
+  await Promise.all([...sheet.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  rememberPreviewSize();
+  window.print();
+});
+async function renderPreviewPng() {
+  await document.fonts.ready;
+  await Promise.all([...sheet.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+  fitAuxiliaryPage();
+  const { width, height } = sheet.getBoundingClientRect();
+  const canvas = el('canvas');
+  canvas.width = 2100;
+  canvas.height = 2970;
+  await window.html2canvas(sheet, {
+    canvas,
+    width,
+    height,
+    scale: canvas.width / width,
+    useCORS: true
+  });
+  const blob = await new Promise(resolve => canvas.toBlob(resolve));
+  if (!blob) throw Error();
+  return blob;
+}
 field('png').addEventListener('click', async () => {
   if (!result) return;
   field('png').disabled = true;
   try {
-    await document.fonts.ready;
-    await Promise.all([...sheet.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
-    fitAuxiliaryPage();
-    const { width, height } = sheet.getBoundingClientRect();
-    const canvas = el('canvas');
-    canvas.width = 2100;
-    canvas.height = 2970;
-    await window.html2canvas(sheet, {
-      canvas,
-      width,
-      height,
-      scale: canvas.width / width,
-      useCORS: true
-    });
-    const blob = await new Promise(resolve => canvas.toBlob(resolve));
-    if (!blob) throw Error();
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(await renderPreviewPng());
     const link = el('a');
     link.href = url;
     link.download = (field('title').value.trim() || 'script') + '-' + view + '.png';
