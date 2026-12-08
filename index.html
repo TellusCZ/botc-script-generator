@@ -6,9 +6,9 @@
 <meta name="description" content="Generátor scriptů a nočního pořadí pro Krvavá hodina odbila.">
 <title>Krvavá hodina odbila · Generátor scriptů</title>
 <link rel="icon" href="grimoire.webp">
-<link rel="stylesheet" href="styles.css?v=74">
+<link rel="stylesheet" href="styles.css?v=119">
 <script defer src="html2canvas.min.js"></script>
-<script type="module" src="scripts.js?v=68"></script>
+<script type="module" src="scripts.js?v=113"></script>
 </head>
 <body>
 <header class="top"><div class="top-inner"><a class="brand" href="./"><img src="grimoire.webp" alt=""><span>Krvavá hodina odbila</span></a><nav class="top-links" aria-label="Odkazy ke scriptům"><a href="https://script.bloodontheclocktower.com/" target="_blank" rel="noopener">Oficiální editor scriptů ↗</a><a href="https://www.botcscripts.com/" target="_blank" rel="noopener">Kolekce komunitních skriptů ↗</a><a href="https://bloodontheclocktower.com/" target="_blank" rel="noopener">Oficiální stránky hry ↗</a></nav></div></header>
@@ -19,34 +19,58 @@
 <div class="editor-tabs" role="tablist" aria-label="Editor">
 <button id="edit-script-tab" type="button" role="tab" aria-controls="edit-script" aria-selected="true">Vstupní script</button>
 <button id="edit-homebrew-tab" type="button" role="tab" aria-controls="edit-homebrew" aria-selected="false" tabindex="-1">Homebrew</button>
+<img class="editor-tabs-art editor-tabs-art-script" src="art/editor-tabs-script.webp?v=85" alt="" width="1460" height="266">
+<img class="editor-tabs-art editor-tabs-art-homebrew" src="art/editor-tabs-homebrew.webp?v=85" alt="" width="1460" height="266">
 </div>
 <div id="edit-script" role="tabpanel" aria-labelledby="edit-script-tab">
-<h2>Vstupní script</h2>
-<div class="input-actions"><label class="button" for="upload">Nahrát JSON</label><input id="upload" type="file" accept=".json,application/json"><button id="sample" type="button">Načíst ukázku</button></div>
+<h2>Vstupní JSON</h2>
+<div class="editor-heading-divider" aria-hidden="true"><img src="art/editor-heading-ornament.svg" alt="" width="62" height="19"></div>
+<div class="input-actions"><label class="button plate-button" for="upload"><img src="art/plate-editor-upload-json.webp?v=119" alt="Nahrát JSON" width="687" height="218"></label><input id="upload" type="file" accept=".json,application/json"><button id="sample" class="plate-button" type="button"><img src="art/plate-editor-sample-book.webp?v=119" alt="Načíst ukázku" width="691" height="218"></button></div>
 <div class="input-actions">
-<button id="save-project" type="button">Uložit projekt</button>
-<label class="button" for="load-project">Načíst projekt</label>
+<button id="save-project" class="plate-button" type="button"><img src="art/plate-editor-save-folio.webp?v=119" alt="Uložit projekt" width="687" height="221"></button>
+<label class="button plate-button" for="load-project"><img src="art/plate-editor-load-drawer.webp?v=119" alt="Načíst projekt" width="691" height="221"></label>
 <input id="load-project" type="file" accept=".json,application/json">
 </div>
-<label for="source">JSON postav</label>
+<div class="json-editor">
+<label for="source"><span aria-hidden="true">{ }</span> JSON postav</label>
+<div class="json-editor-body">
+<pre id="source-highlight" aria-hidden="true"></pre>
 <textarea id="source" spellcheck="false" placeholder="Vlož JSON postav"></textarea>
-<div class="fields"><label for="title">Název scriptu</label><input id="title" placeholder="Název z JSONu"><label for="author">Autor</label><input id="author" placeholder="Autor z JSONu"></div>
-<details><summary>Vzhled výstupu</summary><div class="fields"><label for="accent">Barva nadpisu</label><input id="accent" type="color" value="#743732"><label for="stripColor">Barva levého pruhu scriptu</label><input id="stripColor" type="color" value="#743732">
-<label for="strip-style">Typ levého pruhu</label><select id="strip-style"><option value="smooth">Hladký okraj</option><option value="torn">Natržený okraj</option></select>
-<label for="size">Velikost textu</label><output class="range-value" id="size-value" for="size">13 px</output><input id="size" type="range" min="12" max="19" value="13"><label for="icon-size">Velikost ikon postav</label><output class="range-value" id="icon-size-value" for="icon-size">40 px</output><input id="icon-size" type="range" min="16" max="64" value="40">
-<div id="jinx-size-control" hidden><label for="jinx-size">Velikost ikon jinxů</label><output class="range-value" id="jinx-size-value" for="jinx-size">Podle textu</output><input id="jinx-size" type="range" min="0" max="40" value="0"></div>
-<label for="divider-before">Odsazení nad oddělovačem</label><output class="range-value" id="divider-before-value" for="divider-before">0 px</output><input id="divider-before" type="range" min="-20" max="40" value="0">
-<label for="divider-after">Odsazení pod oddělovačem</label><output class="range-value" id="divider-after-value" for="divider-after">0 px</output><input id="divider-after" type="range" min="-20" max="40" value="0">
+</div>
+</div>
+<div class="fields script-metadata">
+<div><label for="title">Název scriptu</label><input id="title" placeholder="Název z JSONu"></div>
+<div><label for="author">Autor</label><input id="author" placeholder="Autor z JSONu"></div>
+</div>
+<details class="settings-disclosure"><summary><img src="art/settings-ink.webp" alt=""><span>Vzhled výstupu</span></summary><div class="fields">
+<select id="strip-style" aria-label="Typ levého pruhu"><option value="smooth">Hladký okraj</option><option value="torn">Natržený okraj</option></select>
+<div class="strip-picker" hidden>
+<div class="strip-picker-heading"><img src="art/strip-picker-heading.webp" alt="Typ levého pruhu" width="787" height="94"></div>
+<details id="strip-style-picker">
+<summary aria-label="Typ levého pruhu: Hladký okraj"><img id="strip-style-swatch" src="art/strip-picker-smooth.webp" alt=""><span id="strip-style-name">Hladký okraj</span></summary>
+<div class="strip-picker-options" role="group" aria-label="Typ levého pruhu">
+<button type="button" data-strip-style="smooth" aria-pressed="true"><img src="art/strip-picker-smooth.webp" alt="">Hladký okraj</button>
+<button type="button" data-strip-style="torn" aria-pressed="false"><img src="art/strip-picker-torn.webp" alt="">Natržený okraj</button>
+</div>
+</details>
+</div>
+<div class="setting-color"><label for="accent"><img class="setting-icon" src="art/setting-title-color.webp" alt=""><span>Barva nadpisu</span></label><div class="setting-color-value"><input id="accent" type="color" value="#743732"><output id="accent-value" for="accent">#743732</output></div></div><div class="setting-color"><label for="stripColor"><img class="setting-icon" src="art/setting-strip-color.webp" alt=""><span>Barva levého pruhu scriptu</span></label><div class="setting-color-value"><input id="stripColor" type="color" value="#743732"><output id="stripColor-value" for="stripColor">#743732</output></div></div>
+<label class="english-names-setting" for="english-names">
+<span class="english-names-copy"><span id="english-names-title">Anglické názvy</span><span id="english-names-hint">V závorce za českým názvem</span></span>
+<input id="english-names" type="checkbox" role="switch" aria-labelledby="english-names-title" aria-describedby="english-names-hint">
+</label>
+<div class="range-control setting-range"><img class="setting-icon" src="art/setting-text-size.webp" alt=""><label for="size">Velikost textu</label><output class="range-value" id="size-value" for="size">13 px</output><input id="size" type="range" min="12" max="19" value="13"></div><div class="range-control setting-range"><img class="setting-icon" src="art/setting-character-size.webp" alt=""><label for="icon-size">Velikost ikon postav</label><output class="range-value" id="icon-size-value" for="icon-size">40 px</output><input id="icon-size" type="range" min="16" max="64" value="40"></div>
+<div id="jinx-size-control" hidden><div class="range-control setting-range"><img class="setting-icon" src="art/setting-jinx-size.webp" alt=""><label for="jinx-size">Velikost ikon jinxů</label><output class="range-value" id="jinx-size-value" for="jinx-size">Podle textu</output><input id="jinx-size" type="range" min="0" max="40" value="0"></div></div>
+<div class="range-control setting-range"><img class="setting-icon" src="art/setting-divider-above.webp" alt=""><label for="divider-before">Odsazení nad oddělovačem</label><output class="range-value" id="divider-before-value" for="divider-before">0 px</output><input id="divider-before" type="range" min="-20" max="40" value="0"></div>
+<div class="range-control setting-range"><img class="setting-icon" src="art/setting-divider-below.webp" alt=""><label for="divider-after">Odsazení pod oddělovačem</label><output class="range-value" id="divider-after-value" for="divider-after">0 px</output><input id="divider-after" type="range" min="-20" max="40" value="0"></div>
 <div id="bootlegger-placement-control" hidden><label for="bootlegger-placement">Tisk pravidel Bootleggera</label>
 <select id="bootlegger-placement">
 <option value="script">Pod názvem scriptu</option>
 <option value="jinx">Na stránce s jinxy</option>
 <option value="none">Netisknout</option>
 </select></div>
-<label class="option-check"><input id="english-names" type="checkbox"> Zobrazit anglické názvy v závorce</label>
-<label for="logo">Vlastní logo</label><input id="logo" type="file" accept="image/*">
-<div id="logo-size-control" hidden><label for="logo-size">Velikost loga</label><output class="range-value" id="logo-size-value" for="logo-size">52 px</output><input id="logo-size" type="range" min="20" max="140" value="52"></div>
-<details id="paper-picker"><summary>Šablona pozadí <span id="paper-selection">Světlý pergamen</span></summary>
+<div class="background-settings" role="group" aria-label="Pozadí výstupu">
+<details id="paper-picker" class="settings-disclosure"><summary><img src="art/settings-paper.webp" alt=""><span>Šablona pozadí<span id="paper-selection">Světlý pergamen</span></span></summary>
 <div class="paper-options" role="group" aria-label="Šablony pozadí">
 <label class="paper-option"><input type="radio" name="paper" value="light" checked><span class="paper-swatch" aria-hidden="true"></span><span>Světlý pergamen</span></label>
 <label class="paper-option"><input type="radio" name="paper" value="village" data-image="art/paper-village.webp"><img src="art/paper-village.webp" alt="" width="42" height="58" loading="lazy"><span>Zamlžená gotická vesnice</span></label>
@@ -62,25 +86,46 @@
 <label class="paper-option"><input type="radio" name="paper" value="viktoriansky-hostinec-seda" data-image="art/10-viktoriansky-hostinec-seda.webp"><img src="art/10-viktoriansky-hostinec-seda.webp" alt="" width="42" height="58" loading="lazy"><span>Viktoriánský hostinec</span></label>
 </div>
 </details>
-<label for="background">Vlastní pozadí</label><input id="background" type="file" accept="image/*"><button id="reset" type="button">Obnovit výchozí vzhled</button></div></details>
-<button id="generate" class="primary" type="button">Vygenerovat výstupy</button>
+<div class="background-upload">
+<div class="upload-title"><span id="background-upload-title">Vlastní pozadí</span><span id="background-upload-selected" class="upload-selected" role="img" aria-label="Vlastní pozadí vybráno" hidden>✓</span></div>
+<input id="background" type="file" accept="image/*" aria-labelledby="background-upload-title background-upload-action">
+<label class="button plate-button" id="background-upload-action" for="background"><img src="art/control-choose-file.webp?v=119" alt="Vybrat soubor" width="1204" height="252"></label>
+</div>
+</div>
+<div class="background-upload logo-upload">
+<div class="upload-title"><span id="logo-upload-title">Vlastní logo</span><span id="logo-upload-selected" class="upload-selected" role="img" aria-label="Logo vybráno" hidden>✓</span></div>
+<input id="logo" type="file" accept="image/*" aria-labelledby="logo-upload-title logo-upload-action">
+<label class="button plate-button" id="logo-upload-action" for="logo"><img src="art/control-choose-file.webp?v=119" alt="Vybrat soubor" width="1204" height="252"></label>
+</div>
+<div id="logo-size-control" hidden><div class="range-control setting-range"><img class="setting-icon" src="art/setting-title-color.webp" alt=""><label for="logo-size">Velikost loga</label><output class="range-value" id="logo-size-value" for="logo-size">52 px</output><input id="logo-size" type="range" min="20" max="140" value="52"></div></div>
+<button id="reset" class="art-reset" type="button">Obnovit výchozí vzhled</button></div></details>
+<button id="generate" class="primary plate-button" type="button"><img src="art/plate-editor-generate-quill.webp?v=119" alt="Vygenerovat výstupy" width="1404" height="226"></button>
 <p id="status" role="status" aria-live="polite"></p>
 <details id="checks" hidden><summary>Kontrola scriptu</summary><ul id="check-list"></ul></details>
 </div>
 <section id="edit-homebrew" role="tabpanel" aria-labelledby="edit-homebrew-tab" hidden>
 <h2>Homebrew postavy</h2>
+<div class="editor-heading-divider" aria-hidden="true"><img src="art/editor-heading-ornament.svg" alt="" width="62" height="19"></div>
 <p>Přidej ID vytvořené postavy do vstupního JSONu.</p>
 <form id="homebrew-form" class="fields">
-<label for="hb-id">ID postavy</label><input id="hb-id" required pattern="[a-zA-Z0-9_\-]+">
-<label for="hb-name">Název postavy</label><input id="hb-name" required>
-<label for="hb-nameEn">Anglický název postavy (volitelný)</label><input id="hb-nameEn">
-<label for="hb-image">Ikona</label><input id="hb-image" type="file" accept="image/*" required>
-<label for="hb-ability">Schopnost</label><textarea id="hb-ability" rows="3" required></textarea>
-<label for="hb-firstNightReminder">Pokyny pro první noc (volitelné)</label><textarea id="hb-firstNightReminder" rows="2"></textarea>
-<label for="hb-otherNightReminder">Pokyny pro další noci (volitelné)</label><textarea id="hb-otherNightReminder" rows="2"></textarea>
-<label for="hb-team">Příslušnost</label>
+<div class="homebrew-pair">
+<div class="homebrew-field"><label for="hb-id">ID postavy</label><input id="hb-id" required pattern="[a-zA-Z0-9_\-]+"></div>
+<div class="homebrew-field"><label for="hb-team">Příslušnost</label>
 <select id="hb-team" required><option value="" selected disabled>Vyber příslušnost</option><option value="townsfolk">Měšťan</option><option value="outsider">Podivín</option><option value="minion">Přisluhovač</option><option value="demon">Démon</option></select>
-<button id="homebrew-save" class="primary" type="submit">Přidat postavu</button>
+</div>
+</div>
+<div class="homebrew-field"><label for="hb-name">Název postavy</label><input id="hb-name" required></div>
+<div class="homebrew-field"><label for="hb-nameEn">Anglický název (volitelný)</label><input id="hb-nameEn"></div>
+<div class="background-upload homebrew-upload">
+<div class="upload-title"><span id="hb-image-title">Ikona postavy</span><img id="hb-image-preview" alt="Náhled ikony" width="26" height="26" hidden></div>
+<input id="hb-image" type="file" accept="image/*" aria-labelledby="hb-image-title hb-image-action" required>
+<label class="button plate-button" id="hb-image-action" for="hb-image"><img src="art/control-choose-file.webp?v=119" alt="Vybrat soubor" width="1204" height="252"></label>
+</div>
+<div class="homebrew-text-field"><label for="hb-ability"><span aria-hidden="true">✒︎</span> Schopnost</label><textarea id="hb-ability" rows="3" required></textarea></div>
+<div class="homebrew-text-field"><label for="hb-firstNightReminder"><span aria-hidden="true">✒︎</span> Pokyny pro první noc</label><textarea id="hb-firstNightReminder" rows="2" placeholder="Volitelné" aria-describedby="hb-optional-night"></textarea></div>
+<div class="homebrew-text-field"><label for="hb-otherNightReminder"><span aria-hidden="true">✒︎</span> Pokyny pro další noci</label><textarea id="hb-otherNightReminder" rows="2" placeholder="Volitelné" aria-describedby="hb-optional-night"></textarea></div>
+<span id="hb-optional-night" hidden>Volitelné</span>
+<button id="homebrew-save" class="primary art-add-character" type="submit">Přidat postavu</button>
 <button id="homebrew-cancel" type="button" hidden>Zrušit úpravu</button>
 </form>
 <p id="homebrew-status" role="status"></p>
@@ -88,13 +133,30 @@
 </section>
 </aside>
 <section class="results card" aria-label="Náhled výstupů">
-<div class="results-head"><h2>Náhled výstupů</h2><div class="downloads"><button id="print" type="button">Tisk / PDF</button><button id="png" type="button">Stáhnout PNG</button></div></div>
+<div class="results-head">
+<h2>Náhled výstupů</h2>
+<div class="export-panel" role="group" aria-label="Export výstupů">
+<img class="export-ornament" src="art/editor-heading-ornament.svg" width="56" height="17" alt="">
+<div class="downloads">
+<button id="print" class="plate-button" type="button"><img src="art/plate-export-printing-press.webp?v=119" alt="Tisk / PDF" width="683" height="233"></button>
+<button id="png" class="plate-button" type="button"><img src="art/plate-export-framed-landscape.webp?v=119" alt="Stáhnout PNG" width="687" height="233"></button>
+</div>
 <form id="print-package" class="print-package">
+<div class="copy-control">
 <label for="script-copies">Počet kopií scriptu</label>
+<div class="copy-stepper">
+<button id="copies-decrease" type="button" aria-label="Snížit počet kopií">−</button>
 <input id="script-copies" type="number" min="1" max="99" step="1" value="1" required>
-<button id="print-all" type="submit">Tisk / PDF všech výstupů</button>
+<button id="copies-increase" type="button" aria-label="Zvýšit počet kopií">+</button>
+</div>
+</div>
+<button id="print-all" class="plate-button" type="submit"><img src="art/plate-export-bound-papers.webp?v=119" alt="Tisk / PDF všech výstupů" width="1400" height="224"></button>
 </form>
-<div class="tabs" role="tablist" aria-label="Typ výstupu"><button id="tab-script" role="tab" aria-controls="sheet" aria-selected="true" data-view="script">Script</button><button id="tab-first" role="tab" aria-controls="sheet" aria-selected="false" data-view="first" tabindex="-1">První noc</button><button id="tab-other" role="tab" aria-controls="sheet" aria-selected="false" data-view="other" tabindex="-1">Další noci</button><button id="tab-jinx" role="tab" aria-controls="sheet" aria-selected="false" data-view="jinx" tabindex="-1">Jinxy</button></div>
+</div>
+</div>
+<div class="output-tab-bar">
+<div class="tabs" role="tablist" aria-label="Typ výstupu"><button id="tab-script" role="tab" aria-controls="sheet" aria-selected="true" data-view="script"><img src="art/output-tab-script.webp" alt=""><span class="output-tab-divider" aria-hidden="true"></span><span>Script</span></button><button id="tab-first" role="tab" aria-controls="sheet" aria-selected="false" data-view="first" tabindex="-1"><img src="art/output-tab-first.webp" alt=""><span class="output-tab-divider" aria-hidden="true"></span><span>První noc</span></button><button id="tab-other" role="tab" aria-controls="sheet" aria-selected="false" data-view="other" tabindex="-1"><img src="art/output-tab-other.webp" alt=""><span class="output-tab-divider" aria-hidden="true"></span><span>Další noci</span></button><button id="tab-jinx" role="tab" aria-controls="sheet" aria-selected="false" data-view="jinx" tabindex="-1"><img src="art/output-tab-jinx.webp" alt=""><span class="output-tab-divider" aria-hidden="true"></span><span>Jinxy</span></button></div>
+</div>
 <p id="script-overflow" role="status" hidden>Script se nevejde na stránku. Zmenši text nebo uprav rozložení.</p>
 <div class="stage"><article id="sheet" class="sheet" role="tabpanel" aria-labelledby="tab-script"></article></div>
 </section>

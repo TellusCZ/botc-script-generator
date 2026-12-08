@@ -268,7 +268,12 @@ function appendBootleggerRules(content, project, outputView) {
   return true;
 }
 function render() {
+  field('background-upload-selected').hidden = !background;
   field('logo-size-control').hidden = !logo;
+  field('logo-upload-selected').hidden = !logo;
+  for (const id of ['accent', 'stripColor']) {
+    field(id + '-value').value = field(id).value.toUpperCase();
+  }
   scriptSizeObserver.disconnect();
   auxiliarySizeObserver.disconnect();
   field('script-overflow').hidden = true;
@@ -281,6 +286,7 @@ function render() {
   const { value: author } = field('author');
   sheet.style.setProperty('--sheet-accent', field('accent').value);
   updateAppearanceValues();
+  updateStripPicker();
   const selection = document.querySelector('input[name=paper]:checked');
   const backdrop = background || selection.dataset.image;
   sheet.style.backgroundImage = backdrop ? 'url("' + backdrop + '")' : '';
@@ -458,8 +464,45 @@ for (const tab of tabs) {
     next.focus();
   });
 }
+const sourceInput = field('source');
+const sourceHighlight = field('source-highlight');
+
+function syncSourceHighlightScroll() {
+  sourceHighlight.scrollTop = sourceInput.scrollTop;
+  sourceHighlight.scrollLeft = sourceInput.scrollLeft;
+}
+
+function sizeSourceHighlight() {
+  sourceHighlight.style.width = sourceInput.clientWidth + 'px';
+  syncSourceHighlightScroll();
+}
+
+function renderSourceHighlight() {
+  const { value } = sourceInput;
+  const content = document.createDocumentFragment();
+  const tokenPattern = /"(?:[^"\\\r\n]|\\.)*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
+  let end = 0;
+  for (const match of value.matchAll(tokenPattern)) {
+    const token = el('span', match[1] !== undefined ? 'json-key' : 'json-value');
+    const separatorLength = match[1]?.length ?? 0;
+    token.textContent = match[0].slice(0, match[0].length - separatorLength);
+    content.append(value.slice(end, match.index), token);
+    end = match.index + token.textContent.length;
+  }
+  content.append(value.slice(end) + '\u200b');
+  sourceHighlight.replaceChildren(content);
+  sourceInput.parentElement.toggleAttribute('data-highlighted', value.length > 0);
+  sizeSourceHighlight();
+}
+
+sourceInput.addEventListener('input', renderSourceHighlight);
+sourceInput.addEventListener('scroll', syncSourceHighlightScroll);
+new ResizeObserver(sizeSourceHighlight).observe(sourceInput);
+renderSourceHighlight();
+
 function insertSource(text) {
-  field('source').value = text;
+  sourceInput.value = text;
+  renderSourceHighlight();
   generate({ refreshMetadata: true });
 }
 field('upload').addEventListener('change', async event => {
@@ -481,7 +524,10 @@ const appearanceRanges = {
 };
 function updateAppearanceValues() {
   for (const [id, property] of Object.entries(appearanceRanges)) {
-    const value = field(id).value;
+    const range = field(id);
+    const { value, min, max } = range;
+    const fill = (range.valueAsNumber - Number(min)) / (Number(max) - Number(min)) * 100;
+    range.style.setProperty('--range-fill', fill + '%');
     const automatic = id === 'jinx-size' && value === '0';
     sheet.style.setProperty(property, automatic ? '' : value + 'px');
     field(id + '-value').value = automatic ? 'Podle textu' : value + ' px';
@@ -489,13 +535,46 @@ function updateAppearanceValues() {
 }
 for (const id of Object.keys(appearanceRanges)) field(id).addEventListener('input', updateAppearanceValues);
 for (const id of ['title','author','accent','stripColor','strip-style','english-names','bootlegger-placement']) field(id).addEventListener('input', render);
+const stripStyle = field('strip-style');
+const stripPicker = field('strip-style-picker');
+const stripChoices = [...stripPicker.querySelectorAll('[data-strip-style]')];
+stripStyle.hidden = true;
+stripPicker.parentElement.hidden = false;
+function updateStripPicker() {
+  const name = stripStyle.selectedOptions[0].textContent;
+  field('strip-style-name').textContent = name;
+  field('strip-style-swatch').src = 'art/strip-picker-' + stripStyle.value + '.webp';
+  stripPicker.querySelector('summary').setAttribute('aria-label', 'Typ levého pruhu: ' + name);
+  for (const choice of stripChoices) {
+    choice.setAttribute('aria-pressed', String(choice.dataset.stripStyle === stripStyle.value));
+  }
+}
+for (const choice of stripChoices) {
+  choice.addEventListener('click', () => {
+    stripStyle.value = choice.dataset.stripStyle;
+    stripStyle.dispatchEvent(new Event('input'));
+    stripPicker.open = false;
+    stripPicker.querySelector('summary').focus();
+  });
+}
+stripPicker.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !stripPicker.open) return;
+  event.preventDefault();
+  stripPicker.open = false;
+  stripPicker.querySelector('summary').focus();
+});
 const paperOptions = [...document.querySelectorAll('input[name=paper]')];
+function showPaperSelection(name) {
+  const selection = field('paper-selection');
+  selection.textContent = name;
+  selection.title = name;
+}
 for (const option of paperOptions) {
   option.addEventListener('change', () => {
     if (background) URL.revokeObjectURL(background);
     background = '';
     field('background').value = '';
-    field('paper-selection').textContent = option.labels[0].textContent.trim();
+    showPaperSelection(option.labels[0].textContent.trim());
     render();
   });
 }
@@ -513,7 +592,7 @@ for (const id of ['logo', 'background']) {
     else {
       if (background) URL.revokeObjectURL(background);
       background = value;
-      field('paper-selection').textContent = 'Vlastní pozadí';
+      showPaperSelection('Vlastní pozadí');
     }
     render();
   });
@@ -523,7 +602,7 @@ field('reset').addEventListener('click', () => {
   if (background) URL.revokeObjectURL(background);
   logo = background = '';
   paperOptions[0].checked = true;
-  field('paper-selection').textContent = paperOptions[0].labels[0].textContent.trim();
+  showPaperSelection(paperOptions[0].labels[0].textContent.trim());
   field('english-names').checked = false;
   field('bootlegger-placement').value = 'script';
   for (const id of Object.keys(appearanceRanges)) field(id).value = field(id).defaultValue;
@@ -630,10 +709,11 @@ field('load-project').addEventListener('change', async event => {
     background = project.background;
     field('logo').value = '';
     field('background').value = '';
-    field('source').value = project.source;
+    sourceInput.value = project.source;
+    renderSourceHighlight();
     for (const id of projectSettings) field(id).value = settings[id];
     paper.checked = true;
-    field('paper-selection').textContent = background ? 'Vlastní pozadí' : paper.labels[0].textContent.trim();
+    showPaperSelection(background ? 'Vlastní pozadí' : paper.labels[0].textContent.trim());
     field('english-names').checked = project.englishNames;
     homebrew = customRoles;
     resetHomebrewForm();
@@ -670,7 +750,23 @@ for (const tab of editorTabs) {
 }
 
 const homebrewFields = ['id', 'name', 'nameEn', 'ability', 'firstNightReminder', 'otherNightReminder', 'team'];
+const homebrewImage = field('hb-image');
+const homebrewImagePreview = field('hb-image-preview');
 let editingHomebrewId = '';
+let homebrewPreviewUrl = '';
+
+function updateHomebrewImagePreview() {
+  if (homebrewPreviewUrl) URL.revokeObjectURL(homebrewPreviewUrl);
+  const file = homebrewImage.files[0];
+  homebrewPreviewUrl = file ? URL.createObjectURL(file) : '';
+  const image = homebrewPreviewUrl || homebrew.get(editingHomebrewId)?.image;
+  homebrewImagePreview.hidden = !image;
+  if (image) homebrewImagePreview.src = image;
+  else homebrewImagePreview.removeAttribute('src');
+}
+
+homebrewImage.addEventListener('change', updateHomebrewImagePreview);
+homebrewImagePreview.addEventListener('error', () => { homebrewImagePreview.hidden = true; });
 function validateHomebrew(role, existing, editing = '') {
   if (!homebrewFields.every(key => typeof role?.[key] === 'string')) throw Error('Neplatná data Homebrew postavy.');
   const id = normalized(role.id);
@@ -697,8 +793,10 @@ function resetHomebrewForm() {
   editingHomebrewId = '';
   field('homebrew-form').reset();
   field('hb-id').readOnly = false;
-  field('hb-image').required = true;
+  homebrewImage.required = true;
+  updateHomebrewImagePreview();
   field('homebrew-save').textContent = 'Přidat postavu';
+  field('homebrew-save').classList.add('art-add-character');
   field('homebrew-cancel').hidden = true;
 }
 function renderHomebrewList() {
@@ -713,9 +811,11 @@ function renderHomebrewList() {
       editingHomebrewId = id;
       for (const key of homebrewFields) field('hb-' + key).value = role[key];
       field('hb-id').readOnly = true;
-      field('hb-image').value = '';
-      field('hb-image').required = false;
+      homebrewImage.value = '';
+      homebrewImage.required = false;
+      updateHomebrewImagePreview();
       field('homebrew-save').textContent = 'Uložit změny';
+      field('homebrew-save').classList.remove('art-add-character');
       field('homebrew-cancel').hidden = false;
       field('hb-name').focus();
     });
@@ -732,7 +832,7 @@ field('homebrew-form').addEventListener('submit', async event => {
   try {
     const editing = editingHomebrewId;
     const role = Object.fromEntries(homebrewFields.map(key => [key, field('hb-' + key).value.trim()]));
-    const image = field('hb-image').files[0];
+    const image = homebrewImage.files[0];
     role.image = image ? await readImageData(image) : homebrew.get(editing)?.image;
     const id = validateHomebrew(role, homebrew, editing);
     await verifyProjectImage(role.image);
@@ -790,6 +890,8 @@ async function preparePrintPages(copies) {
   }
   return sheets;
 }
+field('copies-decrease').addEventListener('click', () => field('script-copies').stepDown());
+field('copies-increase').addEventListener('click', () => field('script-copies').stepUp());
 field('print-package').addEventListener('submit', async event => {
   event.preventDefault();
   if (!result || field('print-all').disabled) return;
