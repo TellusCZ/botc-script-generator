@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="22" viewBox="0 0 72 22" fill="none">
+  <defs>
+    <linearGradient id="brass" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ebc68e"/>
+      <stop offset=".52" stop-color="#bd8f57"/>
+      <stop offset="1" stop-color="#8f623b"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#brass)" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+    <g id="scroll">
+      <path d="M.6 14H8c3 0 4.5-2.2 7.1-4.1C21.7 5 29 8 33 16.8c-5.3-7.5-11.4-8.6-15.6-5.3-2.7 2.2-2.4 4.7-.7 5.7 1.7 1 4-.3 3-2.1"/>
+      <path d="M7.1 14c-3.1.1-3.2-3.6-.9-3.7 1.1-.1 1.6.7 1.1 1.5M11.5 12.5c-1.6-1.8-.5-4.2 1.2-4.3"/>
+    </g>
+    <use href="#scroll" transform="translate(72) scale(-1 1)"/>
+    <path d="M36 2.1c1.7 3.2 3.7 5.2 6.4 6.9-3 2-4.9 4.7-6.4 8.3-1.5-3.6-3.4-6.3-6.4-8.3 2.7-1.7 4.7-3.7 6.4-6.9Z"/>
+  </g>
+  <path d="m36 6.4 2.4 2.7-2.4 3.1-2.4-3.1Z" fill="#c39763"/>
+</svg>
